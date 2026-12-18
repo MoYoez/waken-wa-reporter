@@ -5,11 +5,19 @@ use super::helpers::discord_start_error_code;
 use super::helpers::reporter_start_error_code;
 use crate::{
     backend_locale::load_locale,
-    models::{ApiResult, ClientConfig, RealtimeReporterSnapshot},
+    models::{AiAgentStatusPreview, ApiResult, ClientConfig, RealtimeReporterSnapshot},
     realtime_reporter::{snapshot_result, ReporterRuntime},
 };
 #[cfg(desktop)]
 use crate::{discord_presence::DiscordPresenceRuntime, models::DiscordPresenceSnapshot};
+
+pub fn preview_ai_agent_status(
+    app: AppHandle,
+    config: ClientConfig,
+) -> Result<ApiResult<AiAgentStatusPreview>, String> {
+    let preview = crate::ai_agent_bridge::preview_ai_agent_status(&config, load_locale(&app));
+    Ok(ApiResult::success(200, preview))
+}
 
 pub fn start_realtime_reporter(
     app: AppHandle,

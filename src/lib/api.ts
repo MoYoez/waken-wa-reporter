@@ -9,6 +9,7 @@ export {
   listInspirationEntries,
   openAndroidReporterNotificationSettings,
   parseImportedIntegrationConfig,
+  previewAiAgentStatus,
   probeConnectivity,
   cancelImportQrCodeScan,
   requestAndroidNotificationAccess,

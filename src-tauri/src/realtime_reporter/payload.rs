@@ -339,6 +339,23 @@ mod tests {
     }
 
     #[test]
+    fn preserves_ai_agent_alongside_media_and_foreground() {
+        let config = ClientConfig {
+            report_media: true,
+            ..ClientConfig::default()
+        };
+        let agent = json!({"character": "gpt", "sanitized": true});
+        let mut metadata = Map::new();
+        metadata.insert("aiAgent".into(), agent.clone());
+        let payload = build_payload(&config, &snapshot(), &media_with_source(), metadata);
+        assert_eq!(payload.process_name, "player.exe");
+        assert_eq!(payload.process_title.as_deref(), Some("Player"));
+        let metadata = payload.metadata.unwrap();
+        assert_eq!(metadata["aiAgent"], agent);
+        assert_eq!(metadata["media"]["title"], "Song");
+    }
+
+    #[test]
     fn omits_media_genre_unless_enabled() {
         let config = ClientConfig {
             report_media: true,

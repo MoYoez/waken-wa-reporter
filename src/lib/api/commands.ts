@@ -13,6 +13,7 @@ import { resolveApiErrorMessage } from "../localizedText";
 import type {
   ActivityFeedData,
   ActivityPayload,
+  AiAgentStatusPreview,
   ApiResult,
   AndroidPermissionStatus,
   ClientCapabilities,
@@ -137,6 +138,12 @@ export async function cancelImportQrCodeScan(): Promise<void> {
   } catch {
     // Ignore cancel errors so the mobile overlay can close cleanly.
   }
+}
+
+export async function previewAiAgentStatus(
+  config: ClientConfig,
+): Promise<ApiResult<AiAgentStatusPreview>> {
+  return invokeApi("preview_ai_agent_status", { config });
 }
 
 export async function startRealtimeReporter(

@@ -251,9 +251,103 @@ where
     })
 }
 
+fn default_ai_agent_override_foreground() -> bool {
+    true
+}
+
+fn default_ai_agent_character() -> String {
+    "auto".into()
+}
+
+fn default_ai_agent_token_granularity() -> String {
+    "rounded-k".into()
+}
+
+fn default_ai_agent_active_window_minutes() -> u32 {
+    10
+}
+
+fn default_ai_agent_feast_threshold_tokens() -> u64 {
+    500_000
+}
+
+fn default_ai_agent_enable_magpie_probe() -> bool {
+    true
+}
+
+fn default_ai_agent_magpie_port() -> u16 {
+    3425
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAgentBridgeConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_ai_agent_override_foreground")]
+    pub override_foreground_when_active: bool,
+    #[serde(default)]
+    pub owner_label: String,
+    #[serde(default = "default_ai_agent_character")]
+    pub character: String,
+    #[serde(default = "default_ai_agent_token_granularity")]
+    pub token_granularity: String,
+    #[serde(default = "default_ai_agent_active_window_minutes")]
+    pub active_window_minutes: u32,
+    #[serde(default = "default_ai_agent_feast_threshold_tokens")]
+    pub feast_threshold_tokens: u64,
+    #[serde(default)]
+    pub whale_data_dir: String,
+    #[serde(default)]
+    pub codex_sessions_dir: String,
+    #[serde(default)]
+    pub claude_projects_dir: String,
+    #[serde(default = "default_ai_agent_enable_magpie_probe")]
+    pub enable_magpie_probe: bool,
+    #[serde(default = "default_ai_agent_magpie_port")]
+    pub magpie_port: u16,
+}
+
+impl Default for AiAgentBridgeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            override_foreground_when_active: default_ai_agent_override_foreground(),
+            owner_label: String::new(),
+            character: default_ai_agent_character(),
+            token_granularity: default_ai_agent_token_granularity(),
+            active_window_minutes: default_ai_agent_active_window_minutes(),
+            feast_threshold_tokens: default_ai_agent_feast_threshold_tokens(),
+            whale_data_dir: String::new(),
+            codex_sessions_dir: String::new(),
+            claude_projects_dir: String::new(),
+            enable_magpie_probe: default_ai_agent_enable_magpie_probe(),
+            magpie_port: default_ai_agent_magpie_port(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAgentStatusPreview {
+    pub enabled: bool,
+    pub active: bool,
+    pub character: String,
+    pub mood: String,
+    pub active_sources: Vec<String>,
+    pub today_tokens: Option<u64>,
+    pub today_turns: u64,
+    pub bowls_stacked: u8,
+    pub magpie_online: bool,
+    pub process_name: String,
+    pub process_title: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientConfig {
+    #[serde(default)]
+    pub ai_agent_bridge: AiAgentBridgeConfig,
     #[serde(default)]
     pub base_url: String,
     #[serde(default)]
@@ -319,6 +413,7 @@ pub struct ClientConfig {
 impl Default for ClientConfig {
     fn default() -> Self {
         Self {
+            ai_agent_bridge: AiAgentBridgeConfig::default(),
             base_url: String::new(),
             api_token: String::new(),
             generated_hash_key: String::new(),

@@ -17,6 +17,7 @@ use std::{
 use serde_json::{json, Value};
 
 use crate::{
+    ai_agent_bridge::{collect_ai_agent_overlay, AiAgentOverlay},
     backend_locale::BackendLocale,
     models::{
         ApiResult, ClientConfig, NeteaseMediaSource, RealtimeReporterSnapshot, ReporterActivity,
@@ -342,6 +343,8 @@ fn run_reporter_loop(
     let mut last_media_error: Option<String> = None;
     let mut cached_media = MediaInfo::default();
     let mut last_media_poll_at: Option<SystemTime> = None;
+    let mut cached_ai_overlay: Option<AiAgentOverlay> = None;
+    let mut last_ai_poll_at: Option<SystemTime> = None;
 
     let foreground_wakeup = if config.report_foreground_app || config.report_window_title {
         crate::platform::subscribe_foreground_changes()
@@ -433,16 +436,41 @@ fn run_reporter_loop(
                     MediaInfo::default()
                 };
 
+                let ai_overlay = if config.ai_agent_bridge.enabled
+                    && snapshot.screen_locked != Some(true)
+                    && snapshot.screen_interactive != Some(false)
+                {
+                    let now = SystemTime::now();
+                    if last_ai_poll_at
+                        .and_then(|last| now.duration_since(last).ok())
+                        .is_none_or(|elapsed| elapsed >= poll_interval.max(MIN_MEDIA_POLL_INTERVAL))
+                    {
+                        last_ai_poll_at = Some(now);
+                        cached_ai_overlay = Some(collect_ai_agent_overlay(&config, locale));
+                    }
+                    cached_ai_overlay.as_ref()
+                } else {
+                    None
+                };
+                let mut effective_snapshot = snapshot;
+                if let Some(overlay) = ai_overlay.filter(|overlay| {
+                    overlay.preview.active && config.ai_agent_bridge.override_foreground_when_active
+                }) {
+                    effective_snapshot.process_name = overlay.preview.process_name.clone();
+                    effective_snapshot.process_title = overlay.preview.process_title.clone();
+                }
+                let ai_signature = ai_overlay.map_or("", |overlay| overlay.signature.as_str());
                 let signature = format!(
-                    "{}\u{1e}{}\u{1e}{}\u{1e}{:?}\u{1e}{:?}",
-                    snapshot.process_name,
-                    snapshot.process_title,
+                    "{}\u{1e}{}\u{1e}{}\u{1e}{:?}\u{1e}{:?}\u{1e}{}",
+                    effective_snapshot.process_name,
+                    effective_snapshot.process_title,
                     media.signature_for_reporting(
                         config.report_media,
                         include_play_source_for_capture
                     ),
-                    snapshot.screen_locked,
-                    snapshot.screen_interactive,
+                    effective_snapshot.screen_locked,
+                    effective_snapshot.screen_interactive,
+                    ai_signature,
                 );
                 let same_as_last = last_signature
                     .as_ref()
@@ -472,8 +500,16 @@ fn run_reporter_loop(
                         cached_media.cover_url = payload_media.cover_url.clone();
                         cached_media.source_icon_url = payload_media.source_icon_url.clone();
                     }
-                    let payload =
-                        build_payload(&config, &snapshot, &payload_media, metadata.clone());
+                    let mut effective_metadata = metadata.clone();
+                    if let Some(overlay) = ai_overlay.filter(|overlay| overlay.preview.active) {
+                        effective_metadata.insert("aiAgent".into(), overlay.metadata_value.clone());
+                    }
+                    let payload = build_payload(
+                        &config,
+                        &effective_snapshot,
+                        &payload_media,
+                        effective_metadata,
+                    );
                     match post_activity_blocking(&client, &config, &payload, locale) {
                         Ok(PostActivityResult::Success {
                             media_cover_url,
@@ -486,8 +522,12 @@ fn run_reporter_loop(
                                     cached_media.cover_url = server_url.clone();
                                 }
                             }
-                            let detail =
-                                build_log_detail(&snapshot, &payload_media, is_heartbeat, locale);
+                            let detail = build_log_detail(
+                                &effective_snapshot,
+                                &payload_media,
+                                is_heartbeat,
+                                locale,
+                            );
                             let response_payload =
                                 serde_json::from_str::<Value>(&response_text).ok();
                             push_background_log(
@@ -512,7 +552,7 @@ fn run_reporter_loop(
                             );
                             update_snapshot(
                                 &state,
-                                &snapshot,
+                                &effective_snapshot,
                                 None,
                                 Some(now_iso_string()),
                                 media_cover_url,
@@ -562,7 +602,7 @@ fn run_reporter_loop(
                                 Some(message.clone()),
                                 approval_url.clone(),
                             );
-                            update_snapshot(&state, &snapshot, Some(message), None, None);
+                            update_snapshot(&state, &effective_snapshot, Some(message), None, None);
                             iteration_had_error = true;
                         }
                         Err(error) => {
@@ -578,7 +618,7 @@ fn run_reporter_loop(
                                 fallback_text(error.clone()),
                                 None,
                             );
-                            update_snapshot(&state, &snapshot, Some(error), None, None);
+                            update_snapshot(&state, &effective_snapshot, Some(error), None, None);
                             iteration_had_error = true;
                         }
                     }
