@@ -1,0 +1,9 @@
+<resources>
+    <string name="reporter_channel">后台同步</string>
+    <string name="reporter_running">正在上报设备活动</string>
+    <string name="reporter_paused">已暂停上报</string>
+    <string name="reporter_pause">暂停</string>
+    <string name="reporter_resume">继续</string>
+    <string name="reporter_timeout">系统已暂停后台同步，打开应用可继续上报。</string>
+    <string name="reporter_failed">无法启动后台同步</string>
+</resources>

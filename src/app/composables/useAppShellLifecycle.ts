@@ -1,13 +1,15 @@
-import { onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, onMounted, type Ref } from "vue";
+import type { ClientCapabilities } from "@/types";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
 interface UseAppShellLifecycleOptions {
+  capabilities: Ref<ClientCapabilities>;
   syncViewportWidth: (width: number) => void;
   syncReporterPolling: () => void;
   syncDiscordPresencePolling: () => void;
   shouldPollReporterSnapshot: () => boolean;
   shouldPollDiscordPresenceSnapshot: () => boolean;
-  refreshReporterSnapshot: () => Promise<void>;
+  refreshReporterSnapshot: (restore?: "resume") => Promise<void>;
   refreshDiscordPresenceSnapshot: () => Promise<void>;
   bootstrapAppShell: () => Promise<UnlistenFn | undefined>;
   stopAllPolling: () => void;
@@ -24,7 +26,9 @@ export function useAppShellLifecycle(options: UseAppShellLifecycleOptions) {
     options.syncReporterPolling();
     options.syncDiscordPresencePolling();
 
-    if (options.shouldPollReporterSnapshot()) {
+    if (options.capabilities.value.persistentNotification && document.visibilityState === "visible") {
+      void options.refreshReporterSnapshot("resume");
+    } else if (options.shouldPollReporterSnapshot()) {
       void options.refreshReporterSnapshot();
     }
 

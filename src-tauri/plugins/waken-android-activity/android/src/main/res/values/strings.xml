@@ -1,4 +1,11 @@
 <resources>
     <string name="waken_android_activity_plugin_name">Waken-Wa-Reporter Client</string>
+    <string name="reporter_channel">Background sync</string>
+    <string name="reporter_running">Reporting device activity</string>
+    <string name="reporter_paused">Reporting paused</string>
+    <string name="reporter_pause">Pause</string>
+    <string name="reporter_resume">Resume</string>
+    <string name="reporter_timeout">Android paused sync. Open Reporter to resume.</string>
+    <string name="reporter_failed">Could not start background sync</string>
     <string name="waken_accessibility_service_description">Improves foreground app title detection for realtime reporting.</string>
 </resources>

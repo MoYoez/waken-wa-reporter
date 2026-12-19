@@ -1,10 +1,11 @@
 use jni::{
-    objects::{JClass, JObject, JString, JValue},
+    objects::{GlobalRef, JClass, JObject, JString, JValue},
     sys::{jboolean, jobject, JNI_FALSE, JNI_TRUE},
     JavaVM,
 };
 use serde::Deserialize;
 use serde_json::json;
+use std::sync::OnceLock;
 
 use super::{
     build_self_test_result, localized_text, make_probe, media_timestamps_from_position,
@@ -13,6 +14,17 @@ use super::{
 use crate::models::{AndroidPermissionStatus, PlatformSelfTestResult};
 
 const COLLECTOR_CLASS: &str = "com/waken_wa_reporter/plugin/activity/AndroidActivityCollector";
+// A service cold start has no Wry activity, ndk_context or application class loader
+// on the Rust worker thread. Keep the collector Class (never an Activity) alive.
+static SERVICE_COLLECTOR: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
+
+pub(crate) fn install_service_collector(
+    env: &jni::JNIEnv<'_>,
+    class: JClass<'_>,
+) -> jni::errors::Result<()> {
+    let _ = SERVICE_COLLECTOR.set((env.get_java_vm()?, env.new_global_ref(class)?));
+    Ok(())
+}
 const COLLECTOR_BINARY_NAME: &str =
     "com.waken_wa_reporter.plugin.activity.AndroidActivityCollector";
 const ANDROID_INTENT_FLAG_ACTIVITY_NEW_TASK: i32 = 0x10000000;
@@ -21,6 +33,7 @@ const ANDROID_SETTINGS_NOTIFICATION_LISTENER: &str =
     "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS";
 const ANDROID_SETTINGS_ACCESSIBILITY: &str = "android.settings.ACCESSIBILITY_SETTINGS";
 const ANDROID_SETTINGS_APP_NOTIFICATION: &str = "android.settings.APP_NOTIFICATION_SETTINGS";
+const ANDROID_SETTINGS_BATTERY: &str = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS";
 const ANDROID_SETTINGS_APPLICATION_DETAILS: &str = "android.settings.APPLICATION_DETAILS_SETTINGS";
 const ANDROID_SETTINGS_EXTRA_APP_PACKAGE: &str = "android.provider.extra.APP_PACKAGE";
 
@@ -367,6 +380,12 @@ pub fn get_permission_status() -> Result<AndroidPermissionStatus, String> {
     permission_status()
 }
 
+pub fn open_android_battery_settings() -> Result<(), String> {
+    // Some OEMs expose battery controls only in the app's details screen.
+    open_android_settings(ANDROID_SETTINGS_BATTERY)
+        .or_else(|_| open_android_application_details_settings())
+}
+
 fn open_android_settings(action: &str) -> Result<(), String> {
     let context = ndk_context::android_context();
     let java_vm = unsafe {
@@ -390,23 +409,7 @@ fn open_android_settings(action: &str) -> Result<(), String> {
             &[JValue::Object(&action)],
         )
         .map_err(|error| format!("创建 Android 设置 Intent 失败：{error}"))?;
-    env.call_method(
-        &intent,
-        "addFlags",
-        "(I)Landroid/content/Intent;",
-        &[JValue::Int(ANDROID_INTENT_FLAG_ACTIVITY_NEW_TASK)],
-    )
-    .map_err(|error| format!("设置 Android Intent flag 失败：{error}"))?;
-
-    let context = unsafe { JObject::from_raw(context.context().cast()) };
-    env.call_method(
-        context,
-        "startActivity",
-        "(Landroid/content/Intent;)V",
-        &[JValue::Object(&intent)],
-    )
-    .map_err(|error| format!("打开 Android 设置失败：{error}"))?;
-    Ok(())
+    start_android_activity(&mut env, context.context().cast(), &intent)
 }
 
 fn open_android_app_notification_settings() -> Result<(), String> {
@@ -647,15 +650,22 @@ fn call_static_string(
     signature: &str,
     args: &[JValue<'_, '_>],
 ) -> Result<String, String> {
-    let context = ndk_context::android_context();
-    let java_vm = unsafe {
-        JavaVM::from_raw(context.vm().cast())
-            .map_err(|error| format!("获取 Android JVM 失败：{error}"))?
+    let ui_vm;
+    let (vm, collector) = match SERVICE_COLLECTOR.get() {
+        Some((vm, class)) => (vm, Some(class)),
+        None => {
+            ui_vm = unsafe { JavaVM::from_raw(ndk_context::android_context().vm().cast()) }
+                .map_err(|error| format!("获取 Android JVM 失败：{error}"))?;
+            (&ui_vm, None)
+        }
     };
-    let mut env = java_vm
+    let mut env = vm
         .attach_current_thread()
         .map_err(|error| format!("附加 Android JVM 线程失败：{error}"))?;
-    let class = load_collector_class(&mut env, context.context().cast())?;
+    let class = match collector {
+        Some(class) => JClass::from(env.new_local_ref(class).map_err(|e| e.to_string())?),
+        None => load_collector_class(&mut env, ndk_context::android_context().context().cast())?,
+    };
     let value = env
         .call_static_method(class, method, signature, args)
         .map_err(|error| {

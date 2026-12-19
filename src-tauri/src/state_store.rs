@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::models::AppStatePayload;
 use crate::token_cipher;
 
-const APP_STATE_FILE_NAME: &str = "client-state.json";
+pub(crate) const APP_STATE_FILE_NAME: &str = "client-state.json";
 
 fn app_state_path(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app

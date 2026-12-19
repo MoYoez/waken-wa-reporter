@@ -47,7 +47,7 @@ interface UseAppShellBootstrapOptions {
   hydrateDeviceNameFromSystem: () => Promise<void>;
   ensureVisibleSection: () => void;
   syncDeviceTypeByViewport: () => void;
-  refreshReporterSnapshot: () => Promise<void>;
+  refreshReporterSnapshot: (restore?: "launch") => Promise<void>;
   syncReporterPolling: () => void;
   refreshDiscordPresenceSnapshot: () => Promise<void>;
   syncDiscordPresencePolling: () => void;
@@ -136,13 +136,17 @@ export function useAppShellBootstrap(options: UseAppShellBootstrapOptions) {
       return;
     }
 
-    await options.refreshReporterSnapshot();
+    // The Android service decides whether to restore a session. A saved pause
+    // must also win over the general "start on launch" preference.
+    const androidService = options.capabilities.value.persistentNotification;
+    await options.refreshReporterSnapshot(androidService ? "launch" : undefined);
     options.syncReporterPolling();
     await options.refreshDiscordPresenceSnapshot();
     options.syncDiscordPresencePolling();
 
     if (
-      options.config.value.reporterEnabled
+      !androidService
+      && options.config.value.reporterEnabled
       && !options.reporterSnapshot.value.running
       && options.readiness.value
     ) {

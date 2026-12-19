@@ -33,7 +33,7 @@ Background sync can be enabled in Settings. The client periodically captures the
 
 The current default values are:
 
-- Poll interval: `2000ms`
+- Poll interval: `30000ms`
 - Heartbeat interval: `60000ms`
 
 Notes:
@@ -49,6 +49,16 @@ On 64-bit Windows, choose **NetEase playback source** under **Settings → Auto-
 - **InfLink-rs SMTC only** uses the plugin session tagged with a `NCM-{ID}` genre when Windows selects NetEase. [InfLink-rs documentation](https://github.com/apoint123/inflink-rs#支持上传到-smtc-的信息)
 
 If the selected session is unavailable, Reporter skips the NetEase media sample and logs the reason. On upgrade, the previous NetEase native SMTC switch, if enabled, becomes **Native only**. Restart any running background sync after saving to apply the setting.
+
+### Android background reporting
+
+Save your connection settings and start realtime sync. A separate process keeps sampling when the app window closes. If Android re-creates the service after reclaiming the process, it reloads your saved settings and samples the current activity. A manual pause stays in effect until you resume, even with auto-start enabled.
+
+- Allow notifications under **Settings → Android background activity and notifications** to pause from the notification drawer. Turn off **Sync notification details** to hide the current app or window title.
+- If reports are delayed while locked, open battery settings from the same screen and choose **Don’t optimize** for this app. On Xiaomi, also check **Background autostart** and **Battery saver → No restrictions**. These settings may increase battery use.
+- Keep a nonzero heartbeat interval to check connectivity on the server when activity stays the same. Network outages and idle modes can delay heartbeats. The reporter checks activity when connectivity returns, idle mode ends, the screen turns on or off, or the device unlocks. It sends a report when activity changes or a heartbeat is due.
+
+On Android 14 and later, a `specialUse` foreground service monitors device activity while reporting is enabled. Android 15’s six-hour `dataSync` budget does not apply. Android can still restrict network access or delay service recovery, so uninterrupted reporting is not guaranteed. Reopen the app after a force stop.
 
 ## Device Pending Approval
 
