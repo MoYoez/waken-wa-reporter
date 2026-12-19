@@ -9,11 +9,13 @@ defineProps<{
   enabled: boolean;
   permissionGranted: boolean;
   permissionLoading: boolean;
+  ignoringBatteryOptimizations?: boolean | null;
 }>();
 
 const emit = defineEmits<{
   updateEnabled: [value: boolean];
   requestPermission: [];
+  openBatterySettings: [];
 }>();
 
 const { t } = useI18n();
@@ -74,6 +76,25 @@ const { t } = useI18n();
             outlined
             :loading="permissionLoading"
             @click="emit('requestPermission')"
+          />
+        </div>
+
+        <div class="reporter-enabled-card field-span-2">
+          <div class="reporter-enabled-copy">
+            <span class="field-label">{{ t("settings.mobile.androidBatteryOptimization") }}</span>
+            <strong v-if="ignoringBatteryOptimizations != null">
+              {{ t(ignoringBatteryOptimizations
+                ? "settings.mobile.androidBatteryExempt"
+                : "settings.mobile.androidBatteryOptimized") }}
+            </strong>
+            <span>{{ t("settings.mobile.androidBatteryHint") }}</span>
+          </div>
+          <Button
+            :label="t('settings.mobile.openAndroidBatterySettings')"
+            icon="pi pi-cog"
+            severity="secondary"
+            outlined
+            @click="emit('openBatterySettings')"
           />
         </div>
       </div>

@@ -268,6 +268,7 @@ export interface DiscordPresenceSnapshot {
 export interface AndroidPermissionStatus {
   usageAccessGranted: boolean;
   notificationListenerGranted: boolean;
+  ignoringBatteryOptimizations?: boolean | null;
   error?: string | null;
 }
 

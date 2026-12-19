@@ -51,6 +51,9 @@ export function useSettingsWorkspace(
   const discordConfigReady = computed(() => discordConfigIssues.value.length === 0);
   const {
     accessibilityPermissionLoading,
+    isAndroid,
+    androidPermissionStatus,
+    handleOpenAndroidBatterySettings,
     androidNotificationPermissionLoading,
     androidReporterNotificationPermissionGranted,
     handleRequestAndroidReporterNotificationPermission,
@@ -105,6 +108,9 @@ export function useSettingsWorkspace(
 
   return {
     accessibilityPermissionLoading,
+    isAndroid,
+    androidPermissionStatus,
+    handleOpenAndroidBatterySettings,
     androidNotificationPermissionLoading,
     androidReporterNotificationPermissionGranted,
     autostartSupported,

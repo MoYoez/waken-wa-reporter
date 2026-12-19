@@ -69,9 +69,11 @@ object AndroidActivityCollector {
 
   @JvmStatic
   fun getPermissionStatus(): String = withContextJson {
+    val power = it.getSystemService(Context.POWER_SERVICE) as PowerManager
     JSONObject()
       .put("usageAccessGranted", hasUsageAccess(it))
       .put("notificationListenerGranted", hasNotificationListenerAccess(it))
+      .put("ignoringBatteryOptimizations", power.isIgnoringBatteryOptimizations(it.packageName))
       .toString()
   }
 
