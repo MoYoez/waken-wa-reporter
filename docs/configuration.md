@@ -21,7 +21,7 @@
 | 灵感 | 撰写并发布内容到 Waken-Wa |
 | 手动上报 | 手动提交当前活动状态 |
 | 同步日志 | 查看后台自动上报日志与每条日志的上报内容 |
-| 设置 | 管理连接、同步、通用选项、扩展（AI Agent、Discord）与关于 |
+| 设置 | 管理连接、同步、通用选项、插件与关于 |
 
 桌面端侧栏可收起为图标栏，悬停图标显示页面名称。
 
@@ -73,14 +73,11 @@
 - 在界面中展示待审核提示与 `approvalUrl`
 - 保持同步进程运行，等待后续审核通过后恢复正常
 
-## Discord Rich Presence
+## 插件
 
-桌面端支持把当前客户端的 public feed 活动同步到 Discord Rich Presence。该功能默认关闭，在「设置 → 扩展」开启「Discord 状态」并填写：
+桌面端在「设置 → 扩展」开启「插件」后，可以安装 WASM 插件扩展上报、拦截行为和定制界面，详见 [`docs/plugins.md`](./plugins.md)。
 
-- 站点地址
-- `Discord Application ID`
-
-保存后开始同步，之后每次启动会自动连接 Discord Desktop；关闭开关并保存即停止。
+AI Agent 状态和 Discord 状态已改为官方插件，从 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) 下载安装，说明见 [`wasm-plugins/README.md`](../wasm-plugins/README.md)。旧版本里这两项的设置不会迁移，需要在插件设置里重新填写。
 
 ## 本地状态与配置文件
 

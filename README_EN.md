@@ -54,11 +54,12 @@ One setting per row: connection, reported content, and performance mode all live
 
 ### 🧩 Optional extensions
 
-- **AI agent status**: reads local usage of tools such as Claude Code and Codex, and reports it as your status while active
-- **Discord status**: mirrors the public feed to Discord Rich Presence
-- **Plugins**: install WASM plugins that rewrite, block, or forward reports, with a permission review before install
+Install WASM plugins to rewrite, block, or forward reports and to customize the interface. Plugins run in a sandbox, list their permissions for you to confirm before install, and hot reload when changed. Two official plugins are available:
 
-All three are off by default. Turn them on under **Settings → Extensions**.
+- **AI agent status**: reads local usage of Claude Code, Codex, and Whale, and reports it as your status while active
+- **Discord status**: shows the app and window of each report as your Discord status
+
+Plugins are off by default. Turn them on under **Settings → Extensions**.
 
 ### 🖥️ Stays in the background
 
@@ -91,7 +92,7 @@ On desktop, closing the window keeps the app in the tray, and it can launch at l
 - Linux Wayland foreground bridge: [`docs/linux-wayland-foreground-bridge.en.md`](./docs/linux-wayland-foreground-bridge.en.md)
 - Backend error codes and frontend copy mapping: [`docs/backend-i18n.en.md`](./docs/backend-i18n.en.md)
 - mint background service (installable on its own): [`mint/README_EN.md`](./mint/README_EN.md)
-- Plugin development (WASM, hooks into report actions): [`docs/plugins.en.md`](./docs/plugins.en.md)
+- Plugins: [`docs/plugins.en.md`](./docs/plugins.en.md); official plugins: [`wasm-plugins/README_EN.md`](./wasm-plugins/README_EN.md)
 
 ## Development
 

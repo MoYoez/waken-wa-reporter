@@ -105,6 +105,17 @@ cp zig-out/bin/mint* ../src-tauri/resources/mint/
 
 Without it the client runs normally, but the **Background service** switch does not work. See [`mint/README_EN.md`](../mint/README_EN.md).
 
+## Official plugins (wasm-plugins)
+
+`wasm-plugins/` holds the official WASM plugins (AI agent status, Discord status), built and released separately:
+
+```bash
+rustup target add wasm32-wasip1
+bash wasm-plugins/package.sh
+```
+
+Output goes to `wasm-plugins/dist/`. While developing, drop a `dist/<id>/` folder into the plugin folder; changes hot reload. See [`docs/plugins.en.md`](./plugins.en.md) for writing plugins.
+
 ## CI
 
 The workflow at [`.github/workflows/tauri-ci.yml`](../.github/workflows/tauri-ci.yml) runs core checks and produces:

@@ -113,6 +113,17 @@ cp zig-out/bin/mint* ../src-tauri/resources/mint/
 
 未构建时客户端照常运行，只是「后台服务」开关不可用。详见 [`mint/README.md`](../mint/README.md)。
 
+## 官方插件（wasm-plugins）
+
+`wasm-plugins/` 是官方 WASM 插件（AI Agent 状态、Discord 状态），单独构建和发布：
+
+```bash
+rustup target add wasm32-wasip1
+bash wasm-plugins/package.sh
+```
+
+产物在 `wasm-plugins/dist/`。开发调试时可以把 `dist/<id>/` 文件夹直接放进插件目录，修改后会自动热重载。插件开发见 [`docs/plugins.md`](./plugins.md)。
+
 ## CI
 
 仓库中的 [`.github/workflows/tauri-ci.yml`](../.github/workflows/tauri-ci.yml) 会执行基础检查，并产出：

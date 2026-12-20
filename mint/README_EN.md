@@ -98,6 +98,8 @@ Windows needs administrator rights. Uninstalling removes the service but leaves 
 
 The client ships mint: turn it on under **Settings → General → Background service**, and the Windows installer offers it at the end of setup. If you enabled it there, do not install it again on its own with the same `name`.
 
+mint starts the full client in your login session, so [plugins](../docs/plugins.en.md) run as usual: the plugin folder, environment variables, and local programs (such as Discord) are the same as when you open the client yourself.
+
 ## Build from source
 
 Requires Zig 0.17.1:

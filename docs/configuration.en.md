@@ -21,7 +21,7 @@ After setup, the main areas are:
 | Inspiration | Write and publish content to Waken-Wa |
 | Manual | Manually submit the current activity |
 | Logs | Inspect automatic reporting logs and the payload of each entry |
-| Settings | Manage connection, sync, general options, extensions (AI agent, Discord), and about |
+| Settings | Manage connection, sync, general options, plugins, and about |
 
 On desktop, the sidebar collapses to an icon rail; hover an icon to see the page name.
 
@@ -71,14 +71,11 @@ When the site does not auto-accept new devices and the current device has not be
 - Show the pending approval hint and `approvalUrl` in the UI
 - Keep the sync runtime alive and recover automatically after approval
 
-## Discord Rich Presence
+## Plugins
 
-Desktop builds can sync this client's public feed activity to Discord Rich Presence. It is off by default. Turn on **Discord status** under **Settings → Extensions** and fill in:
+On desktop, turn on **Plugins** under **Settings → Extensions** to install WASM plugins that extend reporting, intercept actions, and customize the interface. See [`docs/plugins.en.md`](./plugins.en.md).
 
-- Site URL
-- `Discord Application ID`
-
-Sync starts after saving and reconnects to Discord Desktop on every launch. Turn the switch off and save to stop it.
+AI agent status and Discord status are now official plugins. Download them from [Releases](https://github.com/MoYoez/waken-wa-reporter/releases); see [`wasm-plugins/README_EN.md`](../wasm-plugins/README_EN.md). Their settings from older versions are not migrated; enter them again in the plugin settings.
 
 ## Local State and Config Files
 

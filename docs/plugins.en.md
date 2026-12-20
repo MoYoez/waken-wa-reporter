@@ -5,21 +5,51 @@
 
 # Plugins
 
-The desktop client (Windows / macOS / Linux) runs WASM plugins on [Extism](https://extism.org). Plugins run in a sandbox and can only use the permissions declared in `plugin.yaml` and approved by you.
+The desktop client (Windows / macOS / Linux) runs WASM plugins on [Extism](https://extism.org). Plugins run in a sandbox and can only use the permissions declared in `plugin.yaml` and approved by you. Changes in the plugin folder reload automatically (hot reload), without restarting the client.
 
-Changes in the plugin folder reload automatically (hot reload), without restarting the client.
+Plugins can:
 
-## Turning plugins on and installing
+- **Process samples**: supply a status, rewrite or filter the foreground app, and add fields to reports
+- **Intercept actions**: step in before and after automatic reports, manual reports, and published inspirations; rewrite, cancel, or take them over, or forward the outcome (webhooks)
+- **Customize the interface**: override styles with CSS, and use a script to override display functions and mount their own UI in fixed places
+- **Communicate**: exchange messages with their own UI script and with local programs (such as Discord) through the IPC Bridge
 
-1. Turn on **Plugins** under **Settings → Extensions** and save. While the master switch is off, installed plugins do not run.
-2. Pick an install source:
-   - **Local file**: a `.zip` package or a single `.wasm` file
-   - **URL**: the client downloads the package and shows its permissions first
-   - **Plugin folder**: click **Open plugin folder** and drop the plugin folder in
-3. The first two show a permission review before anything is installed; the plugin is installed and enabled once you confirm. Plugins dropped into the folder stay off until you turn them on in the list and confirm their permissions.
-4. If an update asks for different permissions, the plugin turns off and the list shows **Permissions changed**. It runs again only after you turn it on and confirm.
+The official plugins live in [`wasm-plugins/`](../wasm-plugins/README_EN.md) and are also the most complete examples:
 
-Plugin folder location:
+| Plugin | Uses |
+| --- | --- |
+| [AI agent status](../wasm-plugins/ai-agent-status) | `provide`, `metadata`, `on_message`, folder mounts, UI script, IPC Bridge events |
+| [Discord status](../wasm-plugins/discord-status) | `after_action`, local IPC, settings form |
+
+---
+
+## Using plugins
+
+### Turning them on
+
+Turn on **Plugins** under **Settings → Extensions** and save. While the master switch is off, installed plugins do not run and their UI customizations are not loaded.
+
+### Installing
+
+| Source | How |
+| --- | --- |
+| Local file | Click the file button in the install row and pick a `.zip` package or a single `.wasm` |
+| URL | Enter the plugin URL and click the download button |
+| Plugin folder | Click **Open plugin folder** and drop the plugin folder in |
+
+The first two show a permission review first; the plugin is installed and enabled only after you confirm. Plugins dropped into the folder stay off until you turn them on in the list and confirm their permissions.
+
+If an update asks for different permissions (hot reload included), the plugin turns off and shows **Permissions changed**. It runs again only after you turn it on and confirm.
+
+### Settings
+
+Settings declared in `plugin.yaml` become a form under **Plugin settings** below the plugin. Switches and choices save immediately; text and numbers save when you leave the field. The plugin then reloads with the new values.
+
+### Background service
+
+When the **Background service** ([mint](../mint/README_EN.md)) keeps the client running, plugins run as usual: mint starts the full client in your login session, so the plugin folder, environment variables (such as `CODEX_HOME`), and local programs (such as Discord) are the same as always.
+
+### Plugin folder
 
 | Platform | Path |
 | --- | --- |
@@ -27,76 +57,134 @@ Plugin folder location:
 | macOS | `~/Library/Application Support/com.waken-wa-reporter-rustc.app/plugins` |
 | Linux | `~/.local/share/com.waken-wa-reporter-rustc.app/plugins` |
 
-Each plugin has its own folder, `plugins/<id>/`. Folders starting with `.` are ignored.
+Each plugin has its own folder, `plugins/<id>/`. Folders starting with `.` are ignored. Besides the plugin's own files, the client writes:
+
+| File | Contents |
+| --- | --- |
+| `approval.json` | The permissions you approved; deleting it disables the plugin |
+| `settings.json` | Values saved in the settings form; kept across updates |
+
+---
 
 ## Permissions
 
-Permissions are derived from `plugin.yaml` and listed before install and before enabling. The first three are highlighted in red, because they let data leave the device or touch files.
+Permissions are derived from `plugin.yaml` and listed before install and before enabling. The highlighted ones let data leave the device, touch files, or control the client.
 
-| Permission | Required when | Allows |
-| --- | --- | --- |
-| Network access | `allowed_hosts` is set | HTTP requests to those hosts through Extism |
-| File access | `allowed_paths` is set | Reading and writing the mapped folders |
-| Reads reports | `after_action` is exported | Receiving the full content and result of every action, e.g. for a webhook |
-| Changes reports | Any other hook is exported | Rewriting, blocking, or taking over what gets reported and published |
+| Permission | Required when | Allows | Highlighted |
+| --- | --- | --- | --- |
+| Network access | `allowed_hosts` is set | HTTP requests to those hosts through Extism | Yes |
+| File access | `allowed_paths` is set | Reading and writing the mapped folders | Yes |
+| Local programs | `ipc` is set | Connecting to those local channels through the IPC Bridge | Yes |
+| Runs UI scripts | `ui.script` is set | Running a script inside the client that can read and change everything in it, including your API token | Yes |
+| Reads reports | `after_action` is exported | Receiving the full content and result of every action | Yes |
+| Restyles the client | `ui.style` is set | Changing how the client looks | No |
+| Changes reports | `provide`, `transform`, `metadata`, `before_action`, or `action_middle` is exported | Rewriting, blocking, or taking over what gets reported and published | No |
 
-After you confirm, the client writes `approval.json` into the plugin folder with the approved permissions. Deleting it disables the plugin.
+---
 
-## Package
+## Writing a plugin
+
+### Package
 
 ```text
-report-webhook.zip
+my-plugin.zip
 ├── plugin.yaml
-└── plugin.wasm
+├── plugin.wasm
+└── ui/              optional
+    ├── style.css
+    └── script.js
 ```
+
+`plugin.yaml` must be at the root of the archive. Installing a bare `.wasm` generates the manifest from its exported functions: `id` and name come from the file name, version is `0.0.0`, and it cannot declare network, file, local IPC, or UI files.
 
 ### plugin.yaml
 
 ```yaml
 id: report-webhook
-name: Report webhook
+name:
+  zh-CN: 上报 Webhook
+  en-US: Report webhook
 version: 1.0.0
-description: Forwards every accepted report to a webhook.
+description:
+  zh-CN: 把每次成功的上报转发到 Webhook。
+  en-US: Forwards every accepted report to a webhook.
 entry: plugin.wasm
 hooks:
   - after_action
 allowed_hosts:
   - hooks.example.com
-config:
-  webhook_url: https://hooks.example.com/waken
+settings:
+  - key: webhook_url
+    type: text
+    label:
+      zh-CN: Webhook 地址
+      en-US: Webhook URL
+    default: ""
 ```
 
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `id` | Yes | Plugin ID and folder name; letters, digits, `-` and `_` only |
-| `name` | Yes | Display name |
+| `name` | Yes | Display name: a string, or one per locale (`zh-CN`, `en-US`) |
 | `version` | Yes | Version |
-| `description` | No | Shown in the `?` next to the plugin name |
+| `description` | No | Shown in the `?` next to the name; may be per locale |
 | `entry` | Yes | The `.wasm` file, relative to the plugin folder |
 | `hooks` | Yes | Hooks the plugin implements, see below |
 | `interval_ms` | No | How often `provide` runs, default 10000 |
 | `allowed_hosts` | No | Hosts the plugin may call; `*.example.com` works |
-| `allowed_paths` | No | Folder mapping: `host folder: path inside the plugin` |
-| `config` | No | String key-values, read through the Extism config API |
+| `allowed_paths` | No | Folder mapping: `host folder: path inside the plugin`; host folders accept placeholders |
+| `ipc` | No | Local channels the plugin may open; `discord-ipc-*` matches a prefix |
+| `settings` | No | The settings form |
+| `ui` | No | UI files: `style` (CSS) and `script` (ES module) |
+| `config` | No | Fixed string key-values, read through the Extism config API |
 
 Unknown fields make the plugin fail to load; the error shows in the plugin list.
 
-### Single .wasm
+#### settings
 
-Installing a bare `.wasm` generates the manifest: `id` and `name` come from the file name (without extension), `version` is `0.0.0`, and `hooks` are detected from the exported functions. This form cannot declare network or file access.
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `key` | Yes | Config key; the plugin reads it with `config::get(key)` |
+| `type` | Yes | `text`, `number`, `toggle`, or `select` |
+| `label` | Yes | Name, per locale |
+| `help` | No | Shown in the `?`, per locale |
+| `default` | Yes | Default value, matching `type` |
+| `options` | For `select` | `- { value: …, label: { zh-CN: …, en-US: … } }` |
 
-## Runtime rules
+The plugin always reads strings: toggles are `"true"` / `"false"`, numbers are their decimal form. **Extism passes an empty string as a missing value**, so treat "missing" as empty for text settings, e.g. `config::get(key)?.unwrap_or_default()` in Rust.
 
-- Each hook is a function the plugin exports; input and output are JSON strings.
-- Functions not listed in `hooks` are never called. Returning `null` means "no change".
+#### allowed_paths placeholders
+
+| Form | Meaning |
+| --- | --- |
+| `~/.codex` | A path under the home folder |
+| `${CODEX_HOME:-~/.codex}` | The `CODEX_HOME` environment variable, or the fallback after `:-` |
+| `{setting:whale_data_dir}` | The value of one of the plugin's own settings; changing it remounts without re-approval |
+
+Folders that do not exist on the machine, unset variables without a fallback, and empty settings are **not mounted**; the plugin finds nothing at that path. The review dialog shows where each entry points.
+
+#### Config added by the client
+
+| Key | Value |
+| --- | --- |
+| `waken.locale` | Client language, `zh-CN` or `en-US`, for localizing plugin output |
+| `waken.utc_offset_minutes` | The local UTC offset in minutes (WASI has no time zone data; use it to bucket by local day) |
+| `waken.pid` | The client's process ID (some local RPC protocols need it, such as Discord's) |
+
+When a setting and a `config` key share a name, the setting wins.
+
+### Runtime rules
+
+- Each hook is a function the plugin exports; input and output are JSON strings. Functions not listed in `hooks` are never called; returning `null` means "no change".
 - Plugins run one after another in alphabetical `id` order.
-- Each call has a 2-second limit and 16 MiB of memory.
+- Each call has a **2-second** limit and **16 MiB** of memory. Read large files in batches: keep your progress in plugin memory and continue on the next call (see the AI agent status plugin).
+- A plugin instance lives as long as the plugin is loaded, so globals survive between calls; a reload (hot reload, settings change, re-enable) starts fresh.
 - When a call fails (timeout, crash, output that is not JSON), the error shows in the plugin list and the current step stops:
   - A sample hook fails: this sample is not reported
   - `before_action` / `action_middle` fails: the action fails. Background sync logs a failed report; Manual and Inspiration show the error
   - `after_action` fails: only the error is recorded; the action result stands
 
-## Hooks at a glance
+### Hooks at a glance
 
 | Hook | Kind | When |
 | --- | --- | --- |
@@ -106,35 +194,20 @@ Installing a bare `.wasm` generates the manifest: `id` and `name` come from the 
 | `before_action` | Action (beforeAction) | Before the action runs |
 | `action_middle` | Action (ActionHandlerMiddle) | Before the built-in handler; can take over |
 | `after_action` | Action (afterAction) | After the action finishes |
-
-Full flow:
+| `on_message` | IPC Bridge | When the plugin's UI script sends a request |
 
 ```text
 capture the foreground app
-  → provide → transform → metadata          (sample hooks, every sample)
+  → provide → transform → metadata                              sample hooks, every sample
   → dedupe: skip when nothing changed and no heartbeat is due
-  → before_action → action_middle → send request → after_action   (action hooks)
+  → before_action → action_middle → send request → after_action   action hooks
 ```
 
 Manual reports and inspirations have no sampling step and only go through the action hooks.
 
-## Sample hooks
+### Sample hooks
 
-These run only during background sync and work on the captured foreground state.
-
-### provide
-
-Supplies a status, for example from a tool running locally.
-
-- Input: `null`
-- Output: `null`, or `{"process_name": "…", "process_title": "…"}` (either field may be omitted) to replace the current state
-- Runs every `interval_ms`; the last result is reused in between
-
-### transform
-
-Rewrites or filters the sample.
-
-Input:
+These run only during background sync and work on the captured foreground state. All three receive the same input:
 
 ```json
 {
@@ -145,40 +218,21 @@ Input:
 }
 ```
 
-Output:
-
-| Output | Effect |
+| Hook | Output |
 | --- | --- |
-| `null` | No change |
-| `{"skip": true}` | Do not report this sample |
-| `{"process_name": "…", "process_title": "…"}` | Rewrite; either field may be omitted |
+| `provide` | `null`, or `{"process_name": "…", "process_title": "…"}` (either may be omitted) to replace the current state. Runs every `interval_ms`; the last result is reused in between |
+| `transform` | `null`; `{"skip": true}` to not report this sample; or `{"process_name": "…", "process_title": "…"}` to rewrite. Each plugin sees the result of the previous one |
+| `metadata` | An object merged into the report's `metadata`; later plugins win on the same key. Added fields count for deduplication, so a change is reported right away |
 
-Each plugin sees the sample as rewritten by the previous one.
-
-### metadata
-
-Adds fields to the report.
-
-- Input: same as `transform` (after rewriting)
-- Output: an object merged into the report's `metadata`; plugins merge in order and later ones win on the same key
-- Added fields count for deduplication, so a change is reported right away
-
-## Action hooks
-
-These intercept client behaviors and follow the familiar beforeAction / ActionHandlerMiddle / afterAction pattern.
+### Action hooks
 
 | `action` | Triggered when | `payload` |
 | --- | --- | --- |
 | `report_activity` | Background sync sends a report (heartbeats included) | The report body (the JSON sent to `POST /api/activity`) |
 | `submit_activity` | You submit on the Manual page | Same as above |
-| `publish_inspiration` | You publish an inspiration | The inspiration body (see below) |
+| `publish_inspiration` | You publish an inspiration | The inspiration body |
 
-Order:
-
-1. `before_action`: every plugin in turn; may rewrite the payload or cancel the action
-2. `action_middle`: the first plugin that returns `result` takes over; later plugins and the built-in handler are skipped
-3. Built-in handler: sends the request (unless taken over)
-4. `after_action`: every plugin receives the outcome
+Order: every plugin's `before_action` in turn → the first plugin whose `action_middle` returns `result` takes over → otherwise the request is sent → every plugin's `after_action` receives the outcome.
 
 `report_activity` payload example:
 
@@ -198,36 +252,28 @@ Order:
 
 `publish_inspiration` payload fields: `title`, `content`, `contentLexical`, `imageDataUrl`, `generatedHashKey`, `attachCurrentStatus`, `preComputedStatusSnapshot`, `attachStatusDeviceHash`, `attachStatusActivityKey`, `attachStatusIncludeDeviceInfo`.
 
-### before_action (beforeAction)
+#### before_action
 
-Input:
-
-```json
-{ "action": "report_activity", "payload": { … } }
-```
-
-Output:
+Input: `{"action": "report_activity", "payload": { … }}`.
 
 | Output | Effect |
 | --- | --- |
 | `null` | No change |
-| `{"payload": { … }}` | Replaces the payload. It must be a complete, valid payload, or the action fails |
-| `{"cancel": true, "reason": "…"}` | Cancels the action. Background sync skips this report; Manual and Inspiration show `<plugin id>: <reason>` |
+| `{"payload": { … }}` | Replaces the payload; it must be complete and valid, or the action fails |
+| `{"cancel": true, "reason": "…"}` | Cancels. Background sync skips this report; Manual and Inspiration show `<plugin id>: <reason>` |
 
-### action_middle (ActionHandlerMiddle)
+#### action_middle
 
 Runs after every `before_action` and before the built-in handler, with the same input (the final payload).
 
 | Output | Effect |
 | --- | --- |
 | `null` | Let the built-in handler run |
-| `{"result": <any JSON>}` | The plugin handled the action; the built-in request is not sent |
+| `{"result": <any JSON>}` | The plugin handled it; no request is sent. Background sync treats the report as accepted and records `result` as the server response; Manual and Inspiration return `result` to the UI |
 
-When a plugin takes over, `result` becomes the action result: background sync treats the report as accepted and records `result` as the server response; Manual and Inspiration return `result` to the UI.
+#### after_action
 
-### after_action (afterAction)
-
-Runs after the action finishes. Its output is ignored.
+Its output is ignored.
 
 ```json
 {
@@ -239,13 +285,136 @@ Runs after the action finishes. Its output is ignored.
 }
 ```
 
-- `result`: the server's JSON response, or the raw text if it is not JSON; `null` on failure
-- `error`: why it failed; for a device pending approval (HTTP 202), `ok` is `false` and `error` holds the message
-- Actions cancelled by `before_action` do not trigger `after_action`
+`result` is the server's JSON response (raw text if it is not JSON, `null` on failure). For a device pending approval (HTTP 202), `ok` is `false` and `error` holds the message. Actions cancelled by `before_action` do not trigger `after_action`.
 
-## Examples (Rust)
+---
 
-Written with [extism-pdk](https://crates.io/crates/extism-pdk) and compiled to `wasm32-unknown-unknown`:
+## Customizing the interface
+
+UI files load only while the plugin is enabled and the saved master switch is on, and they reload whenever the plugin folder changes.
+
+### Styles (CSS overrides)
+
+The `ui.style` stylesheet is added after the client's own styles and can override any rule. Color variables are the most stable to override:
+
+```css
+:root {
+  --accent: #7c3aed;     /* accent color */
+  --body: #fffdf8;       /* content box background */
+  --well: #f4f1ea;       /* window frame and input background */
+  --radius: 14px;        /* box and panel corners */
+}
+```
+
+Class names may change between client versions; pin a client version when you restyle specific elements.
+
+### UI script
+
+`ui.script` is an ES module run inside the client. Its default export receives the plugin API; the function it returns runs on reload, for cleanup:
+
+```js
+export default function setup(waken) {
+  const stop = waken.bridge.on("preview", (params) => console.log(params));
+  return () => stop();
+}
+```
+
+| API | Meaning |
+| --- | --- |
+| `waken.id` | Plugin ID |
+| `waken.locale` | Current language, `zh-CN` or `en-US` |
+| `waken.settings` | Current values of the settings form |
+| `waken.t(text)` | Picks the current language from `{ "zh-CN": …, "en-US": … }` |
+| `waken.override(name, fn)` | Overrides an extension point |
+| `waken.mount(slot, render)` | Mounts UI into a slot; `render(element)` may return a cleanup function |
+| `waken.bridge.call(method, params)` | Calls the plugin's `on_message` and resolves with `result`; throws on error |
+| `waken.bridge.on(method, handler)` | Receives events the plugin sends with `waken_emit`; returns an unsubscribe function |
+
+#### Extension points
+
+| Name | Signature | Purpose |
+| --- | --- | --- |
+| `formatActivity` | `(activity, view) => view` | How the current activity shows on Overview. `activity` is `{ processName, processTitle, media, metadata }`; `view` is `{ title, subtitle }` as left by the previous plugin |
+
+```js
+export default function setup(waken) {
+  waken.override("formatActivity", (activity, view) =>
+    activity.processName === "Code.exe" ? { ...view, title: "Coding" } : view,
+  );
+}
+```
+
+#### Slots
+
+| Name | Where |
+| --- | --- |
+| `overview` | Below the current activity on Overview |
+| `plugin-settings` | At the end of this plugin's **Plugin settings** |
+
+Slots can use the client's class names (such as `setting-row` and `setting-copy`) to match native settings rows.
+
+---
+
+## IPC Bridge
+
+Plugins, UI scripts, and local programs all talk in JSON messages, in the classic request / response shape:
+
+| Message | Shape |
+| --- | --- |
+| Request | `{"id": 1, "method": "preview", "params": …}` |
+| Success | `{"result": …}` |
+| Failure | `{"error": {"message": "…"}}` |
+| Event | `{"method": "preview", "params": …}` |
+
+### UI script ↔ plugin
+
+- **UI → plugin**: `waken.bridge.call(method, params)` hands the request to the plugin's exported `on_message` (declare it in `hooks`), which returns a response.
+- **Plugin → UI**: the plugin calls the host function `waken_emit({"method", "params"})`, and the UI receives it with `waken.bridge.on(method)`.
+
+```rust
+#[plugin_fn]
+pub fn on_message(Json(message): Json<Value>) -> FnResult<Json<Value>> {
+    Ok(Json(match message["method"].as_str() {
+        Some("ping") => json!({ "result": "pong" }),
+        _ => json!({ "error": { "message": "unknown method" } }),
+    }))
+}
+```
+
+### Plugin ↔ local programs
+
+A plugin can connect to the local channels declared in `ipc` (Windows named pipes `\\.\pipe\<name>`; on macOS / Linux, a socket of that name in `XDG_RUNTIME_DIR`, `TMPDIR`, `TMP`, `TEMP`, or `/tmp`). Data is raw bytes passed as base64; the plugin implements the protocol.
+
+### Host functions
+
+All host functions live in Extism's `extism:host/user` namespace, take one JSON string, and return `{"result": …}` or `{"error": {"message": …}}`:
+
+| Function | Input | Result |
+| --- | --- | --- |
+| `waken_emit` | `{"method", "params"}` | `null`; the event goes to this plugin's UI script |
+| `waken_ipc_open` | `{"endpoint": "discord-ipc-0"}` | A connection handle (number); the endpoint must be declared in `ipc` |
+| `waken_ipc_write` | `{"handle", "data": "<base64>"}` | `null` |
+| `waken_ipc_read` | `{"handle", "timeout_ms": 500}` | The data read (base64), or `null` on timeout; `timeout_ms` is at most 1000 |
+| `waken_ipc_close` | `{"handle"}` | `null` |
+
+Connections a plugin opened close automatically when it is disabled, uninstalled, or reloaded.
+
+```rust
+#[host_fn]
+extern "ExtismHost" {
+    fn waken_emit(input: String) -> String;
+    fn waken_ipc_open(input: String) -> String;
+    fn waken_ipc_write(input: String) -> String;
+    fn waken_ipc_read(input: String) -> String;
+    fn waken_ipc_close(input: String) -> String;
+}
+```
+
+---
+
+## Building
+
+In Rust, depend on [extism-pdk](https://crates.io/crates/extism-pdk):
 
 ```toml
 [lib]
@@ -257,14 +426,19 @@ serde_json = "1"
 ```
 
 ```bash
-rustup target add wasm32-unknown-unknown
-cargo build --release --target wasm32-unknown-unknown
-# Rename target/wasm32-unknown-unknown/release/<name>.wasm to plugin.wasm and zip it with plugin.yaml
+rustup target add wasm32-wasip1
+cargo build --release --target wasm32-wasip1
 ```
+
+Plugins that read files (`allowed_paths`) must target `wasm32-wasip1`; others may also use `wasm32-unknown-unknown`. Rename the output to `plugin.wasm` and zip it with `plugin.yaml` and `ui/`. The official plugins' packaging script is [`wasm-plugins/package.sh`](../wasm-plugins/package.sh).
+
+Extism also has PDKs for Zig, Go, JavaScript, AssemblyScript, and more; export functions with the same names.
+
+## Examples
 
 ### Forward reports to a webhook
 
-Uses the `plugin.yaml` above; permissions: Network access and Reads reports.
+Uses the `plugin.yaml` above.
 
 ```rust
 use extism_pdk::*;
@@ -272,8 +446,8 @@ use serde_json::Value;
 
 #[plugin_fn]
 pub fn after_action(Json(event): Json<Value>) -> FnResult<Json<Value>> {
-    if event["ok"] == true {
-        let url = config::get("webhook_url")?.expect("webhook_url is set in plugin.yaml");
+    let url = config::get("webhook_url")?.unwrap_or_default();
+    if event["ok"] == true && !url.is_empty() {
         let request = HttpRequest::new(&url)
             .with_method("POST")
             .with_header("Content-Type", "application/json");
@@ -285,7 +459,7 @@ pub fn after_action(Json(event): Json<Value>) -> FnResult<Json<Value>> {
 
 ### Hide chat names and stop reporting while a password manager is open
 
-Set `hooks` to `transform` and `before_action`; permission: Changes reports.
+Set `hooks` to `transform` and `before_action`.
 
 ```rust
 use extism_pdk::*;
@@ -308,4 +482,12 @@ pub fn before_action(Json(event): Json<Value>) -> FnResult<Json<Value>> {
 }
 ```
 
-Extism also has PDKs for Zig, Go, JavaScript, AssemblyScript, and more; export functions with the same names.
+### Only change the accent color
+
+With no hooks, set `hooks` to `[]`, point `entry` at a `.wasm` that exports nothing in particular, and `ui.style` at the stylesheet:
+
+```css
+:root {
+  --accent: #db2777;
+}
+```

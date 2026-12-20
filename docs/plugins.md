@@ -5,21 +5,51 @@
 
 # 插件
 
-桌面端（Windows / macOS / Linux）支持 WASM 插件，运行时基于 [Extism](https://extism.org)。插件在沙箱里运行，只能使用 `plugin.yaml` 中声明、并经过你确认的权限。
+桌面端（Windows / macOS / Linux）支持 WASM 插件，运行时基于 [Extism](https://extism.org)。插件在沙箱里运行，只能使用 `plugin.yaml` 中声明、并经过你确认的权限。插件目录里的文件有变化时会自动重新加载（热重载），不需要重启客户端。
 
-插件目录里的文件有变化时会自动重新加载（热重载），不需要重启客户端。
+插件可以：
 
-## 开启与安装
+- **处理采样**：提供状态、改写或过滤前台应用、往上报里附加字段
+- **拦截行为**：在自动上报、手动上报、发布灵感前后介入，改写、取消或接管它们，也可以把结果转发出去（webhook）
+- **定制界面**：用 CSS 覆盖样式，用脚本覆盖显示函数、往指定位置挂载自己的界面
+- **通信**：通过 IPC Bridge 和自己的界面脚本、以及本机程序（例如 Discord）交换消息
 
-1. 在「设置 → 扩展」打开「插件」并保存。总开关关闭时，已安装的插件也不会运行。
-2. 选择一种安装方式：
-   - **本地文件**：选择 `.zip` 插件包或单个 `.wasm` 文件
-   - **URL**：填写插件地址，客户端下载后先展示权限
-   - **插件目录**：点「打开插件目录」，把插件文件夹直接放进去
-3. 前两种方式会先弹出权限确认框，确认后才安装并启用。直接放进目录的插件默认不运行，需要在列表里打开开关并确认权限。
-4. 插件更新后如果请求的权限变了，会自动停用，列表里显示「权限有变化」。重新打开开关并确认后才会运行。
+官方插件在 [`wasm-plugins/`](../wasm-plugins/README.md)，也是最完整的示例：
 
-插件目录位置：
+| 插件 | 用到的能力 |
+| --- | --- |
+| [AI Agent 状态](../wasm-plugins/ai-agent-status) | `provide`、`metadata`、`on_message`、目录挂载、界面脚本、IPC Bridge 事件 |
+| [Discord 状态](../wasm-plugins/discord-status) | `after_action`、本地 IPC、设置表单 |
+
+---
+
+## 使用插件
+
+### 开启
+
+在「设置 → 扩展」打开「插件」并保存。总开关关闭时，已安装的插件不会运行，界面定制也不会加载。
+
+### 安装
+
+| 方式 | 做法 |
+| --- | --- |
+| 本地文件 | 点安装行的文件按钮，选择 `.zip` 插件包或单个 `.wasm` |
+| URL | 填写插件地址，点下载按钮 |
+| 插件目录 | 点「打开插件目录」，把插件文件夹直接放进去 |
+
+前两种方式会先弹出权限确认框，确认后才安装并启用。直接放进目录的插件默认不运行，需要在列表里打开开关并确认权限。
+
+插件更新后如果请求的权限变了（包括热重载），会自动停用并显示「权限有变化」，重新打开开关并确认后才会运行。
+
+### 设置
+
+插件在 `plugin.yaml` 里声明的设置项，会在插件下方的「插件设置」里生成表单：开关和选项改了立即保存，文本和数字在离开输入框时保存。保存后插件会重新加载，用新的值运行。
+
+### 后台服务
+
+用「后台服务」（[mint](../mint/README.md)）守护客户端时，插件照常运行：mint 在你的登录会话里启动完整的客户端，插件目录、环境变量（如 `CODEX_HOME`）和本机程序（如 Discord）都和平时一样。
+
+### 插件目录
 
 | 平台 | 路径 |
 | --- | --- |
@@ -27,76 +57,134 @@
 | macOS | `~/Library/Application Support/com.waken-wa-reporter-rustc.app/plugins` |
 | Linux | `~/.local/share/com.waken-wa-reporter-rustc.app/plugins` |
 
-每个插件一个文件夹：`plugins/<id>/`。以 `.` 开头的文件夹会被忽略。
+每个插件一个文件夹 `plugins/<id>/`，以 `.` 开头的文件夹会被忽略。文件夹里除了插件自己的文件，还有客户端写入的：
+
+| 文件 | 内容 |
+| --- | --- |
+| `approval.json` | 你批准的权限；删除它等于停用插件 |
+| `settings.json` | 设置表单里保存的值；插件更新时会保留 |
+
+---
 
 ## 权限
 
-权限由 `plugin.yaml` 推导，安装和启用前都会列出来。前三项在确认框里标红，因为它们能让数据离开本机或访问文件。
+权限由 `plugin.yaml` 推导，安装和启用前都会列出。标红的几项能让数据离开本机、访问文件或控制客户端。
 
-| 权限 | 什么时候需要 | 能做什么 |
-| --- | --- | --- |
-| 访问网络 | 声明了 `allowed_hosts` | 通过 Extism 的 HTTP 接口请求这些主机 |
-| 读写文件 | 声明了 `allowed_paths` | 读写映射进来的目录 |
-| 读取上报内容 | 导出了 `after_action` | 每次动作完成后收到完整内容和结果，可以做 webhook |
-| 改写上报 | 导出了其他任意 hook | 改写、拦截或接管要上报和发布的内容 |
+| 权限 | 什么时候需要 | 能做什么 | 标红 |
+| --- | --- | --- | --- |
+| 访问网络 | 声明了 `allowed_hosts` | 通过 Extism 的 HTTP 接口请求这些主机 | 是 |
+| 读写文件 | 声明了 `allowed_paths` | 读写映射进来的目录 | 是 |
+| 连接本机程序 | 声明了 `ipc` | 通过 IPC Bridge 连接这些本地通道 | 是 |
+| 运行界面脚本 | 声明了 `ui.script` | 在客户端界面里运行脚本，能读取和修改客户端的全部数据，包括 API Token | 是 |
+| 读取上报内容 | 导出了 `after_action` | 每次动作完成后收到完整内容和结果 | 是 |
+| 修改界面样式 | 声明了 `ui.style` | 改变客户端外观 | 否 |
+| 改写上报 | 导出了 `provide`、`transform`、`metadata`、`before_action` 或 `action_middle` | 改写、拦截或接管要上报和发布的内容 | 否 |
 
-确认后，客户端在插件文件夹里写入 `approval.json` 记录批准的权限。删除这个文件等于停用插件。
+---
 
-## 插件包
+## 开发插件
+
+### 插件包
 
 ```text
-report-webhook.zip
+my-plugin.zip
 ├── plugin.yaml
-└── plugin.wasm
+├── plugin.wasm
+└── ui/              可选
+    ├── style.css
+    └── script.js
 ```
+
+`plugin.yaml` 必须在压缩包根目录。直接安装单个 `.wasm` 时，客户端按导出的函数自动生成清单：`id` 和名称取文件名，版本 `0.0.0`，不能声明网络、文件、本地 IPC 和界面文件。
 
 ### plugin.yaml
 
 ```yaml
 id: report-webhook
-name: 上报 Webhook
+name:
+  zh-CN: 上报 Webhook
+  en-US: Report webhook
 version: 1.0.0
-description: 把每次成功的上报转发到 Webhook。
+description:
+  zh-CN: 把每次成功的上报转发到 Webhook。
+  en-US: Forwards every accepted report to a webhook.
 entry: plugin.wasm
 hooks:
   - after_action
 allowed_hosts:
   - hooks.example.com
-config:
-  webhook_url: https://hooks.example.com/waken
+settings:
+  - key: webhook_url
+    type: text
+    label:
+      zh-CN: Webhook 地址
+      en-US: Webhook URL
+    default: ""
 ```
 
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `id` | 是 | 插件标识，也是文件夹名；只能用字母、数字、`-`、`_` |
-| `name` | 是 | 显示名称 |
+| `name` | 是 | 显示名称：字符串，或按语言写（`zh-CN`、`en-US`） |
 | `version` | 是 | 版本号 |
-| `description` | 否 | 说明，显示在插件名旁边的 `?` 里 |
+| `description` | 否 | 说明，显示在插件名旁的 `?` 里；可按语言写 |
 | `entry` | 是 | `.wasm` 文件，相对插件文件夹 |
 | `hooks` | 是 | 插件实现的 hook，见下文 |
 | `interval_ms` | 否 | `provide` 的调用间隔，默认 10000 |
 | `allowed_hosts` | 否 | 允许访问的主机，支持 `*.example.com` |
-| `allowed_paths` | 否 | 目录映射：`本机目录: 插件内路径` |
-| `config` | 否 | 字符串键值，插件用 Extism 的 config 接口读取 |
+| `allowed_paths` | 否 | 目录映射：`本机目录: 插件内路径`，本机目录支持占位符 |
+| `ipc` | 否 | 允许连接的本地通道，`discord-ipc-*` 匹配前缀 |
+| `settings` | 否 | 设置表单 |
+| `ui` | 否 | 界面文件：`style`（CSS）、`script`（ES 模块） |
+| `config` | 否 | 固定的字符串键值，插件用 Extism 的 config 接口读取 |
 
-出现未知字段时，插件加载失败，错误显示在插件列表里。
+出现未知字段时插件加载失败，错误显示在插件列表里。
 
-### 单个 .wasm
+#### settings
 
-直接安装 `.wasm` 时，客户端会自动生成清单：`id` 和 `name` 取文件名（不含扩展名），`version` 为 `0.0.0`，`hooks` 按导出的函数识别。这种方式无法声明网络和文件权限。
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `key` | 是 | 配置键，插件用 `config::get(key)` 读取 |
+| `type` | 是 | `text`、`number`、`toggle`、`select` |
+| `label` | 是 | 名称，按语言写 |
+| `help` | 否 | 说明，显示在 `?` 里，按语言写 |
+| `default` | 是 | 默认值，类型要和 `type` 对应 |
+| `options` | `select` 必填 | `- { value: …, label: { zh-CN: …, en-US: … } }` |
 
-## 运行规则
+插件读到的都是字符串：开关是 `"true"` / `"false"`，数字是它的十进制写法。**空字符串会被 Extism 当作「没有这个值」**，所以文本设置要按「没有值即空」处理，例如 Rust 里 `config::get(key)?.unwrap_or_default()`。
 
-- 每个 hook 是插件导出的一个函数，输入和输出都是 JSON 字符串。
-- 没有在 `hooks` 里声明的函数不会被调用。输出 `null` 表示不做处理。
+#### allowed_paths 占位符
+
+| 写法 | 含义 |
+| --- | --- |
+| `~/.codex` | 用户主目录下的路径 |
+| `${CODEX_HOME:-~/.codex}` | 环境变量 `CODEX_HOME`，没有设置时用后面的默认值 |
+| `{setting:whale_data_dir}` | 插件自己某个设置项的值；改设置后重新挂载，不需要重新批准 |
+
+本机上不存在的目录、没有设置的变量（且没有默认值）、空的设置项，都**不会挂载**，插件读这个路径时什么也找不到。确认框会显示每一项展开后的实际路径。
+
+#### 客户端附加的配置
+
+| 键 | 值 |
+| --- | --- |
+| `waken.locale` | 客户端语言，`zh-CN` 或 `en-US`，用来本地化插件输出的文字 |
+| `waken.utc_offset_minutes` | 本地时区相对 UTC 的分钟数（WASI 没有时区数据，按本地日期统计时要用） |
+| `waken.pid` | 客户端的进程 ID（有的本地 RPC 协议需要，例如 Discord） |
+
+设置项和 `config` 同名时，设置项的值优先。
+
+### 运行规则
+
+- 每个 hook 是插件导出的函数，输入输出都是 JSON 字符串。没有在 `hooks` 里声明的函数不会被调用；输出 `null` 表示不做处理。
 - 多个插件按 `id` 字母顺序依次执行。
-- 每次调用最长 2 秒，内存上限 16 MiB。
+- 每次调用最长 **2 秒**，内存上限 **16 MiB**。读大文件要分批：把进度存在插件内存里，下次调用接着读（参考 AI Agent 状态插件）。
+- 插件实例在加载期间一直存在，全局变量在多次调用之间保留；重新加载（热重载、改设置、重新启用）后从头开始。
 - 调用失败（超时、崩溃、输出不是 JSON）时，错误显示在插件列表里，并停止这一次处理：
   - 采样 hook 失败：本次采样不上报
   - `before_action` / `action_middle` 失败：动作失败。自动上报记一条失败日志，手动上报和发布灵感会提示错误
   - `after_action` 失败：只记录错误，动作结果不变
 
-## Hook 一览
+### Hook 一览
 
 | Hook | 类型 | 时机 |
 | --- | --- | --- |
@@ -106,35 +194,20 @@ config:
 | `before_action` | 动作（beforeAction） | 动作执行前 |
 | `action_middle` | 动作（ActionHandlerMiddle） | 内置处理之前，可以接管 |
 | `after_action` | 动作（afterAction） | 动作完成后 |
-
-完整流程：
+| `on_message` | IPC Bridge | 插件的界面脚本发来请求时 |
 
 ```text
 采集前台应用
-  → provide → transform → metadata          （采样 hook，每次采样）
+  → provide → transform → metadata                              采样 hook，每次采样
   → 去重：内容没变且未到心跳时间则不上报
-  → before_action → action_middle → 发送请求 → after_action   （动作 hook）
+  → before_action → action_middle → 发送请求 → after_action        动作 hook
 ```
 
 手动上报和发布灵感没有采样阶段，只经过动作 hook。
 
-## 采样 hook
+### 采样 hook
 
-只在后台同步时运行，作用于采集到的前台状态。
-
-### provide
-
-主动提供状态，例如读取某个工具的运行情况。
-
-- 输入：`null`
-- 输出：`null`，或 `{"process_name": "…", "process_title": "…"}`（两个字段都可省略），覆盖当前状态
-- 每隔 `interval_ms` 调用一次，期间复用上次结果
-
-### transform
-
-改写或过滤采样结果。
-
-输入：
+只在后台同步时运行，作用于采集到的前台状态。三个 hook 的输入相同：
 
 ```json
 {
@@ -145,40 +218,21 @@ config:
 }
 ```
 
-输出：
-
-| 输出 | 效果 |
+| Hook | 输出 |
 | --- | --- |
-| `null` | 不处理 |
-| `{"skip": true}` | 本次采样不上报 |
-| `{"process_name": "…", "process_title": "…"}` | 改写，字段可省略 |
+| `provide` | `null`，或 `{"process_name": "…", "process_title": "…"}`（字段可省略），覆盖当前状态。每隔 `interval_ms` 调用一次，期间复用上次结果 |
+| `transform` | `null`；`{"skip": true}` 本次不上报；或 `{"process_name": "…", "process_title": "…"}` 改写。后一个插件拿到前一个改写后的结果 |
+| `metadata` | 对象，合并进上报的 `metadata`；同名字段后者覆盖前者。附加的字段参与去重，内容变化时立即上报 |
 
-后一个插件拿到的是前一个改写后的结果。
-
-### metadata
-
-往上报里附加字段。
-
-- 输入：同 `transform`（改写后的值）
-- 输出：对象，合并进上报的 `metadata`；多个插件按顺序合并，同名字段后者覆盖前者
-- 附加的字段参与去重：内容变化时会立即上报
-
-## 动作 hook
-
-拦截客户端的行为，用法对应常见的 beforeAction / ActionHandlerMiddle / afterAction。
+### 动作 hook
 
 | `action` | 触发时机 | `payload` |
 | --- | --- | --- |
-| `report_activity` | 后台同步发送一次上报（含心跳） | 上报请求体（即 `POST /api/activity` 的 JSON） |
+| `report_activity` | 后台同步发送一次上报（含心跳） | 上报请求体（`POST /api/activity` 的 JSON） |
 | `submit_activity` | 在「手动上报」页提交 | 同上 |
-| `publish_inspiration` | 发布灵感 | 灵感请求体（见下文） |
+| `publish_inspiration` | 发布灵感 | 灵感请求体 |
 
-执行顺序：
-
-1. `before_action`：所有插件依次执行，可以改写 payload 或取消动作
-2. `action_middle`：第一个返回 `result` 的插件接管动作，后面的插件和内置处理都不再执行
-3. 内置处理：发送请求（没有被接管时）
-4. `after_action`：所有插件依次收到结果
+执行顺序：所有插件的 `before_action` 依次执行 → 第一个在 `action_middle` 返回 `result` 的插件接管 → 没有被接管时发送请求 → 所有插件的 `after_action` 收到结果。
 
 `report_activity` 的 payload 示例：
 
@@ -198,36 +252,28 @@ config:
 
 `publish_inspiration` 的 payload 字段：`title`、`content`、`contentLexical`、`imageDataUrl`、`generatedHashKey`、`attachCurrentStatus`、`preComputedStatusSnapshot`、`attachStatusDeviceHash`、`attachStatusActivityKey`、`attachStatusIncludeDeviceInfo`。
 
-### before_action（beforeAction）
+#### before_action
 
-输入：
-
-```json
-{ "action": "report_activity", "payload": { … } }
-```
-
-输出：
+输入 `{"action": "report_activity", "payload": { … }}`。
 
 | 输出 | 效果 |
 | --- | --- |
 | `null` | 不处理 |
-| `{"payload": { … }}` | 用新的 payload 替换。必须是完整、合法的 payload，否则动作失败 |
-| `{"cancel": true, "reason": "…"}` | 取消动作。自动上报跳过这一次；手动上报和发布灵感提示 `<插件 id>: <reason>` |
+| `{"payload": { … }}` | 替换 payload；必须完整合法，否则动作失败 |
+| `{"cancel": true, "reason": "…"}` | 取消。自动上报跳过这一次；手动上报和发布灵感提示 `<插件 id>: <reason>` |
 
-### action_middle（ActionHandlerMiddle）
+#### action_middle
 
 在所有 `before_action` 之后、内置处理之前调用，输入同上（最终的 payload）。
 
 | 输出 | 效果 |
 | --- | --- |
 | `null` | 交给内置处理 |
-| `{"result": <任意 JSON>}` | 插件自己处理了这个动作，不再发送内置请求 |
+| `{"result": <任意 JSON>}` | 插件自己处理了，不发送内置请求。自动上报视为成功，`result` 记为服务器响应；手动上报和发布灵感把 `result` 返回给界面 |
 
-被接管时，`result` 作为动作结果：自动上报视为成功，`result` 记为服务器响应；手动上报和发布灵感把 `result` 返回给界面。
+#### after_action
 
-### after_action（afterAction）
-
-动作完成后调用，输出被忽略。
+输出被忽略。
 
 ```json
 {
@@ -239,13 +285,136 @@ config:
 }
 ```
 
-- `result`：服务器返回的 JSON；不是 JSON 时为原始文本；失败时为 `null`
-- `error`：失败原因；设备待审核（HTTP 202）时 `ok` 为 `false`，`error` 为提示文字
-- 被 `before_action` 取消的动作不会触发 `after_action`
+`result` 是服务器返回的 JSON（不是 JSON 时为原始文本，失败时为 `null`）。设备待审核（HTTP 202）时 `ok` 为 `false`，`error` 为提示文字。被 `before_action` 取消的动作不会触发 `after_action`。
 
-## 示例（Rust）
+---
 
-用 [extism-pdk](https://crates.io/crates/extism-pdk) 编写，编译为 `wasm32-unknown-unknown`：
+## 界面定制
+
+界面文件只在插件启用、且已保存的总开关为开时加载，插件目录有变化时自动重新加载。
+
+### 样式（CSS 覆盖）
+
+`ui.style` 的样式表加在客户端自己的样式之后，可以覆盖任意规则。最稳定的是覆盖颜色变量：
+
+```css
+:root {
+  --accent: #7c3aed;     /* 主色 */
+  --body: #fffdf8;       /* 内容盒子的底色 */
+  --well: #f4f1ea;       /* 窗口框架、输入框底色 */
+  --radius: 14px;        /* 盒子和面板圆角 */
+}
+```
+
+类名可能随客户端版本调整，覆盖具体元素时请固定客户端版本测试。
+
+### 界面脚本
+
+`ui.script` 是一个 ES 模块，在客户端界面里运行。默认导出的函数会收到插件 API，返回的函数在重新加载时被调用，用来清理：
+
+```js
+export default function setup(waken) {
+  const stop = waken.bridge.on("preview", (params) => console.log(params));
+  return () => stop();
+}
+```
+
+| API | 说明 |
+| --- | --- |
+| `waken.id` | 插件 id |
+| `waken.locale` | 当前语言，`zh-CN` 或 `en-US` |
+| `waken.settings` | 设置表单的当前值 |
+| `waken.t(text)` | 从 `{ "zh-CN": …, "en-US": … }` 里取当前语言 |
+| `waken.override(name, fn)` | 覆盖扩展点函数 |
+| `waken.mount(slot, render)` | 往插槽里挂载界面；`render(element)` 可以返回清理函数 |
+| `waken.bridge.call(method, params)` | 调用插件的 `on_message`，返回 `result`，失败时抛出错误 |
+| `waken.bridge.on(method, handler)` | 接收插件用 `waken_emit` 发来的事件，返回取消订阅函数 |
+
+#### 扩展点
+
+| 名称 | 签名 | 作用 |
+| --- | --- | --- |
+| `formatActivity` | `(activity, view) => view` | 概览里当前活动的显示。`activity` 是 `{ processName, processTitle, media, metadata }`，`view` 是 `{ title, subtitle }`（前一个插件处理后的结果） |
+
+```js
+export default function setup(waken) {
+  waken.override("formatActivity", (activity, view) =>
+    activity.processName === "Code.exe" ? { ...view, title: "写代码中" } : view,
+  );
+}
+```
+
+#### 插槽
+
+| 名称 | 位置 |
+| --- | --- |
+| `overview` | 概览页当前活动下方 |
+| `plugin-settings` | 这个插件的「插件设置」末尾 |
+
+插槽里可以直接使用客户端的类名（如 `setting-row`、`setting-copy`），和原生设置行保持一致。
+
+---
+
+## IPC Bridge
+
+插件、界面脚本和本机程序之间统一用 JSON 消息通信，沿用常见的请求 / 响应格式：
+
+| 消息 | 格式 |
+| --- | --- |
+| 请求 | `{"id": 1, "method": "preview", "params": …}` |
+| 成功响应 | `{"result": …}` |
+| 失败响应 | `{"error": {"message": "…"}}` |
+| 事件 | `{"method": "preview", "params": …}` |
+
+### 界面脚本 ↔ 插件
+
+- **界面 → 插件**：`waken.bridge.call(method, params)` 把请求交给插件导出的 `on_message`（需要在 `hooks` 里声明），插件返回响应。
+- **插件 → 界面**：插件调用宿主函数 `waken_emit({"method", "params"})`，界面用 `waken.bridge.on(method)` 接收。
+
+```rust
+#[plugin_fn]
+pub fn on_message(Json(message): Json<Value>) -> FnResult<Json<Value>> {
+    Ok(Json(match message["method"].as_str() {
+        Some("ping") => json!({ "result": "pong" }),
+        _ => json!({ "error": { "message": "unknown method" } }),
+    }))
+}
+```
+
+### 插件 ↔ 本机程序
+
+插件可以连接 `ipc` 里声明的本地通道（Windows 命名管道 `\\.\pipe\<名称>`；macOS / Linux 在 `XDG_RUNTIME_DIR`、`TMPDIR`、`TMP`、`TEMP`、`/tmp` 中查找同名 socket）。数据是原始字节，用 base64 传递，协议由插件自己实现。
+
+### 宿主函数
+
+所有宿主函数都在 Extism 的 `extism:host/user` 命名空间，接收一个 JSON 字符串，返回 `{"result": …}` 或 `{"error": {"message": …}}`：
+
+| 函数 | 输入 | 结果 |
+| --- | --- | --- |
+| `waken_emit` | `{"method", "params"}` | `null`；事件发给这个插件的界面脚本 |
+| `waken_ipc_open` | `{"endpoint": "discord-ipc-0"}` | 连接句柄（数字）；端点必须在 `ipc` 中声明 |
+| `waken_ipc_write` | `{"handle", "data": "<base64>"}` | `null` |
+| `waken_ipc_read` | `{"handle", "timeout_ms": 500}` | 读到的数据（base64），超时为 `null`；`timeout_ms` 最大 1000 |
+| `waken_ipc_close` | `{"handle"}` | `null` |
+
+插件停用、卸载或重新加载时，它打开的连接会自动关闭。
+
+```rust
+#[host_fn]
+extern "ExtismHost" {
+    fn waken_emit(input: String) -> String;
+    fn waken_ipc_open(input: String) -> String;
+    fn waken_ipc_write(input: String) -> String;
+    fn waken_ipc_read(input: String) -> String;
+    fn waken_ipc_close(input: String) -> String;
+}
+```
+
+---
+
+## 构建
+
+用 Rust 时，依赖 [extism-pdk](https://crates.io/crates/extism-pdk)：
 
 ```toml
 [lib]
@@ -257,14 +426,19 @@ serde_json = "1"
 ```
 
 ```bash
-rustup target add wasm32-unknown-unknown
-cargo build --release --target wasm32-unknown-unknown
-# 把 target/wasm32-unknown-unknown/release/<名称>.wasm 改名为 plugin.wasm，和 plugin.yaml 一起打成 zip
+rustup target add wasm32-wasip1
+cargo build --release --target wasm32-wasip1
 ```
+
+需要读文件（`allowed_paths`）时必须编译为 `wasm32-wasip1`；不读文件的插件也可以用 `wasm32-unknown-unknown`。把产物改名为 `plugin.wasm`，和 `plugin.yaml`、`ui/` 一起打成 zip。官方插件的打包脚本见 [`wasm-plugins/package.sh`](../wasm-plugins/package.sh)。
+
+Extism 也提供 Zig、Go、JavaScript、AssemblyScript 等语言的 PDK，导出同名函数即可。
+
+## 示例
 
 ### 转发上报到 Webhook
 
-`plugin.yaml` 见上文，权限为「访问网络」和「读取上报内容」。
+`plugin.yaml` 见上文。
 
 ```rust
 use extism_pdk::*;
@@ -272,8 +446,8 @@ use serde_json::Value;
 
 #[plugin_fn]
 pub fn after_action(Json(event): Json<Value>) -> FnResult<Json<Value>> {
-    if event["ok"] == true {
-        let url = config::get("webhook_url")?.expect("webhook_url is set in plugin.yaml");
+    let url = config::get("webhook_url")?.unwrap_or_default();
+    if event["ok"] == true && !url.is_empty() {
         let request = HttpRequest::new(&url)
             .with_method("POST")
             .with_header("Content-Type", "application/json");
@@ -283,9 +457,9 @@ pub fn after_action(Json(event): Json<Value>) -> FnResult<Json<Value>> {
 }
 ```
 
-### 隐藏聊天对象，并在使用密码管理器时停止上报
+### 隐藏聊天对象，打开密码管理器时停止上报
 
-`hooks` 写 `transform` 和 `before_action`，权限为「改写上报」。
+`hooks` 写 `transform` 和 `before_action`。
 
 ```rust
 use extism_pdk::*;
@@ -308,4 +482,12 @@ pub fn before_action(Json(event): Json<Value>) -> FnResult<Json<Value>> {
 }
 ```
 
-Extism 也提供 Zig、Go、JavaScript、AssemblyScript 等语言的 PDK，导出同名函数即可。
+### 只换主题色
+
+不需要 hook 时，`hooks` 写空列表 `[]`，`entry` 指向一个只导出空函数的 `.wasm`，`ui.style` 指向样式表：
+
+```css
+:root {
+  --accent: #db2777;
+}
+```
