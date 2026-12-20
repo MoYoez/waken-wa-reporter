@@ -544,6 +544,8 @@ pub struct AndroidPermissionStatus {
     #[serde(default)]
     pub notification_listener_granted: bool,
     #[serde(default)]
+    pub ignoring_battery_optimizations: Option<bool>,
+    #[serde(default)]
     pub error: Option<String>,
 }
 

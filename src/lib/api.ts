@@ -6,6 +6,7 @@ export {
   getPublicActivityFeed,
   getRealtimeReporterSnapshot,
   listInspirationEntries,
+  openAndroidBatterySettings,
   openAndroidReporterNotificationSettings,
   parseImportedIntegrationConfig,
   probeConnectivity,

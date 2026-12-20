@@ -1,7 +1,6 @@
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc::Receiver,
         Arc,
     },
     thread::{self, JoinHandle},
@@ -23,10 +22,11 @@ pub fn sleep_with_stop(duration: Duration, stop_flag: &Arc<AtomicBool>) {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 pub fn sleep_with_stop_and_wakeup(
     duration: Duration,
     stop_flag: &Arc<AtomicBool>,
-    wakeup: Option<&Receiver<()>>,
+    wakeup: Option<&std::sync::mpsc::Receiver<()>>,
 ) -> bool {
     let Some(rx) = wakeup else {
         sleep_with_stop(duration, stop_flag);

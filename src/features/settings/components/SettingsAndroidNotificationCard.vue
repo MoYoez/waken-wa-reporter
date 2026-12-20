@@ -8,11 +8,13 @@ defineProps<{
   enabled: boolean;
   permissionGranted: boolean;
   permissionLoading: boolean;
+  ignoringBatteryOptimizations?: boolean | null;
 }>();
 
 const emit = defineEmits<{
   updateEnabled: [value: boolean];
   requestPermission: [];
+  openBatterySettings: [];
 }>();
 
 const { t } = useI18n();
@@ -48,6 +50,23 @@ const { t } = useI18n();
           size="small"
           :loading="permissionLoading"
           @click="emit('requestPermission')"
+        />
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy">
+          <div class="setting-name">
+            <span>{{ t("settings.notification.battery") }}</span>
+            <HelpTip :text="t('settings.notification.batteryHelp')" />
+          </div>
+          <small v-if="ignoringBatteryOptimizations != null">
+            {{ t(ignoringBatteryOptimizations ? "settings.notification.batteryExempt" : "settings.notification.batteryOptimized") }}
+          </small>
+        </div>
+        <Button
+          :label="t('settings.notification.openBatterySettings')"
+          severity="secondary"
+          size="small"
+          @click="emit('openBatterySettings')"
         />
       </div>
     </div>

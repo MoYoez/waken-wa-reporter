@@ -26,9 +26,7 @@ use crate::{
         get_foreground_snapshot_for_reporting, get_now_playing_artwork_for_reporting,
         get_now_playing_for_reporting, ForegroundSnapshot, MediaInfo,
     },
-    runtime_utils::{
-        now_iso_string, now_unix_millis, sleep_with_stop_and_wakeup, wait_for_worker_exit,
-    },
+    runtime_utils::{now_iso_string, now_unix_millis, wait_for_worker_exit},
 };
 
 use logging::{build_log_detail, fallback_text, localized_text, LogTextSpec};
@@ -55,7 +53,22 @@ struct ReporterInner {
     last_pending_approval_message: Option<String>,
     last_pending_approval_url: Option<String>,
     stop_flag: Option<Arc<AtomicBool>>,
+    #[cfg(target_os = "android")]
+    wakeup: Option<std::sync::mpsc::SyncSender<()>>,
     worker: Option<JoinHandle<()>>,
+}
+
+impl ReporterInner {
+    fn request_stop(&mut self) {
+        if let Some(flag) = self.stop_flag.take() {
+            flag.store(true, Ordering::SeqCst);
+        }
+        // Disconnect the sleeping Android worker even if the poll interval is long.
+        #[cfg(target_os = "android")]
+        self.wakeup.take();
+        self.running = false;
+        self.active_run_id = None;
+    }
 }
 
 pub struct ReporterRuntime {
@@ -79,6 +92,53 @@ impl ReporterRuntime {
         snapshot_from_inner(&inner)
     }
 
+    #[cfg(target_os = "android")]
+    pub fn wake(&self) {
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(tx) = &inner.wakeup {
+            // At most one pending sample while a network request is in flight.
+            let _ = tx.try_send(());
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn notification_status(&self) -> Option<String> {
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !inner.running || inner.worker.as_ref().is_some_and(JoinHandle::is_finished) {
+            return None;
+        }
+        Some(
+            inner
+                .current_activity
+                .as_ref()
+                .map(|activity| {
+                    activity
+                        .process_title
+                        .as_deref()
+                        .unwrap_or(&activity.process_name)
+                        .to_owned()
+                })
+                .unwrap_or_default(),
+        )
+    }
+
+    // Service.onTimeout must not wait for an in-flight HTTP request. Leave the
+    // handle in place so the next start cannot race the old worker.
+    #[cfg(target_os = "android")]
+    pub fn signal_stop(&self) {
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        inner.request_stop();
+    }
+
     pub fn start(
         &self,
         config: ClientConfig,
@@ -97,10 +157,7 @@ impl ReporterRuntime {
                 return Ok(snapshot_from_inner(&inner));
             }
 
-            if let Some(old_flag) = inner.stop_flag.take() {
-                old_flag.store(true, Ordering::SeqCst);
-            }
-
+            inner.request_stop();
             inner.worker.take()
         };
 
@@ -164,11 +221,7 @@ impl ReporterRuntime {
                 .inner
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(flag) = inner.stop_flag.take() {
-                flag.store(true, Ordering::SeqCst);
-            }
-            inner.running = false;
-            inner.active_run_id = None;
+            inner.request_stop();
             inner.worker.take()
         };
 
@@ -343,6 +396,20 @@ fn run_reporter_loop(
     let mut cached_media = MediaInfo::default();
     let mut last_media_poll_at: Option<SystemTime> = None;
 
+    #[cfg(target_os = "android")]
+    let wakeup = {
+        // Screen state and connectivity also matter when app sampling is disabled.
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        let mut inner = state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if inner.active_run_id != Some(run_id) {
+            return;
+        }
+        inner.wakeup = Some(tx);
+        rx
+    };
+    #[cfg(not(target_os = "android"))]
     let foreground_wakeup = if config.report_foreground_app || config.report_window_title {
         crate::platform::subscribe_foreground_changes()
     } else {
@@ -433,6 +500,8 @@ fn run_reporter_loop(
                     MediaInfo::default()
                 };
 
+                // Only desktop plugins rewrite the sample.
+                #[cfg_attr(not(desktop), allow(unused_mut))]
                 let mut effective_snapshot = snapshot;
                 #[cfg(desktop)]
                 let (plugin_skip, plugin_metadata) = if config.plugins_enabled {
@@ -493,6 +562,9 @@ fn run_reporter_loop(
                         &payload_media,
                         effective_metadata,
                     );
+                    if stop_flag.load(Ordering::SeqCst) {
+                        break;
+                    }
                     match send_report(&client, &config, payload, locale) {
                         Ok(PostActivityResult::Success {
                             media_cover_url,
@@ -655,7 +727,8 @@ fn run_reporter_loop(
         };
 
         let bounded_sleep = match (heartbeat_interval, last_report_at) {
-            (Some(interval), Some(last)) => {
+            // An overdue heartbeat must never shorten the error backoff.
+            (Some(interval), Some(last)) if !iteration_had_error => {
                 let elapsed = SystemTime::now()
                     .duration_since(last)
                     .unwrap_or(Duration::ZERO);
@@ -665,7 +738,14 @@ fn run_reporter_loop(
             _ => effective_sleep,
         };
 
-        sleep_with_stop_and_wakeup(bounded_sleep, &stop_flag, foreground_wakeup.as_ref());
+        #[cfg(target_os = "android")]
+        let _ = wakeup.recv_timeout(bounded_sleep);
+        #[cfg(not(target_os = "android"))]
+        crate::runtime_utils::sleep_with_stop_and_wakeup(
+            bounded_sleep,
+            &stop_flag,
+            foreground_wakeup.as_ref(),
+        );
     }
 
     mark_stopped(&state, None, run_id);
@@ -775,9 +855,7 @@ fn mark_stopped(state: &Arc<Mutex<ReporterInner>>, error: Option<String>, run_id
         return;
     }
 
-    inner.running = false;
-    inner.active_run_id = None;
-    inner.stop_flag = None;
+    inner.request_stop();
     if error.is_some() {
         inner.last_error = error;
     }

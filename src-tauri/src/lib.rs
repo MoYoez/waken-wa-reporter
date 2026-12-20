@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+mod android_reporter;
 #[cfg(desktop)]
 mod autostart;
 mod backend_locale;
@@ -22,7 +24,7 @@ mod tray;
 
 #[cfg(desktop)]
 use serde::Serialize;
-#[cfg(any(desktop, target_os = "android"))]
+#[cfg(desktop)]
 use tauri::Manager;
 #[cfg(all(desktop, target_os = "macos"))]
 use tauri::RunEvent;
@@ -32,7 +34,10 @@ use tauri::{Emitter, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
 #[cfg(desktop)]
-use realtime_reporter::{config_is_ready, ReporterRuntime};
+#[cfg(desktop)]
+use realtime_reporter::config_is_ready;
+#[cfg(not(target_os = "android"))]
+use realtime_reporter::ReporterRuntime;
 
 #[cfg(desktop)]
 const SINGLE_INSTANCE_EVENT: &str = "single-instance-attempted";
@@ -90,6 +95,7 @@ pub fn run() {
         .plugin(tauri_plugin_waken_android_activity::init())
         .plugin(tauri_plugin_device_info::init());
 
+    #[cfg(not(target_os = "android"))]
     let builder = builder.manage(ReporterRuntime::new());
 
     let builder = builder
@@ -156,20 +162,6 @@ pub fn run() {
 
                 if started_from_autostart {
                     let _ = tray::hide_main_window(app.handle());
-                }
-            }
-
-            #[cfg(target_os = "android")]
-            {
-                let saved_state = state_store::load_app_state(app.handle())
-                    .map_err(|error| -> Box<dyn std::error::Error> { error.into() })?;
-
-                if saved_state.config.reporter_enabled && config_is_ready(&saved_state.config) {
-                    let reporter = app.state::<ReporterRuntime>();
-                    let _ = reporter.start(
-                        saved_state.config.clone(),
-                        backend_locale::BackendLocale::from_preference(&saved_state.locale),
-                    );
                 }
             }
 
@@ -253,6 +245,7 @@ pub fn run() {
         commands::get_android_permission_status,
         commands::request_android_usage_access,
         commands::request_android_notification_access,
+        commands::open_android_battery_settings,
         commands::open_android_reporter_notification_settings,
         commands::discover_existing_reporter_config
     ]);

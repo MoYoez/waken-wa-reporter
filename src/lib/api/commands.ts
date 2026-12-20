@@ -149,8 +149,10 @@ export async function stopRealtimeReporter(): Promise<ApiResult<RealtimeReporter
   return invokeApi("stop_realtime_reporter");
 }
 
-export async function getRealtimeReporterSnapshot(): Promise<ApiResult<RealtimeReporterSnapshot>> {
-  return invokeApi("get_realtime_reporter_snapshot");
+export async function getRealtimeReporterSnapshot(
+  restore?: "launch" | "resume",
+): Promise<ApiResult<RealtimeReporterSnapshot>> {
+  return invokeApi("get_realtime_reporter_snapshot", { restore });
 }
 
 export async function runPlatformSelfTest(): Promise<ApiResult<PlatformSelfTestResult>> {
@@ -167,6 +169,10 @@ export async function requestAndroidUsageAccess(): Promise<ApiResult<boolean>> {
 
 export async function requestAndroidNotificationAccess(): Promise<ApiResult<boolean>> {
   return invokeApi("request_android_notification_access");
+}
+
+export async function openAndroidBatterySettings(): Promise<ApiResult<boolean>> {
+  return invokeApi("open_android_battery_settings");
 }
 
 export async function openAndroidReporterNotificationSettings(): Promise<ApiResult<boolean>> {

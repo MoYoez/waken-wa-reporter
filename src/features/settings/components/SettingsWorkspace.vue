@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import ConnectionPanel from "@/features/settings/components/ConnectionPanel.vue";
@@ -9,7 +9,6 @@ import SettingsPluginsCard from "@/features/settings/components/SettingsPluginsC
 import SettingsGeneralCard from "@/features/settings/components/SettingsGeneralCard.vue";
 import SettingsReporterCard from "@/features/settings/components/SettingsReporterCard.vue";
 import { useSettingsWorkspace } from "@/features/settings/composables/useSettingsWorkspace";
-import { readDevicePlatform } from "@/lib/deviceInfo";
 import type { SupportedLocale } from "@/i18n";
 import type {
   ClientCapabilities,
@@ -36,6 +35,9 @@ const { t } = useI18n();
 
 const {
   accessibilityPermissionLoading,
+  isAndroid,
+  androidPermissionStatus,
+  handleOpenAndroidBatterySettings,
   androidNotificationPermissionLoading,
   androidReporterNotificationPermissionGranted,
   autostartSupported,
@@ -53,13 +55,6 @@ const {
   updateFields,
 } = useSettingsWorkspace(props, {
   onUpdateModelValue: (value) => emit("update:modelValue", value),
-});
-
-const isAndroid = ref(false);
-
-// Check device platform on initialization
-readDevicePlatform().then((platform) => {
-  isAndroid.value = platform === "android";
 });
 
 let permissionRefreshTimer: number | undefined;
@@ -97,6 +92,7 @@ watch(
   isAndroid,
   (value) => {
     if (value) {
+      void refreshAndroidPermissionStatus({ silent: true });
       void refreshAndroidReporterNotificationPermission({ silent: true });
     }
   },
@@ -143,6 +139,8 @@ onBeforeUnmount(() => {
       :enabled="modelValue.androidReporterNotificationEnabled"
       :permission-granted="androidReporterNotificationPermissionGranted"
       :permission-loading="androidNotificationPermissionLoading"
+      :ignoring-battery-optimizations="androidPermissionStatus?.ignoringBatteryOptimizations"
+      @open-battery-settings="handleOpenAndroidBatterySettings"
       @update-enabled="updateField('androidReporterNotificationEnabled', $event)"
       @request-permission="handleRequestAndroidReporterNotificationPermission"
     />

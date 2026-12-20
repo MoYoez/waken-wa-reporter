@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import {
   getAndroidPermissionStatus,
+  openAndroidBatterySettings,
   openAndroidReporterNotificationSettings,
   requestAccessibilityPermission,
   requestAndroidNotificationAccess,
@@ -49,7 +50,7 @@ export function useSettingsWorkspaceSelfTest(options: UseSettingsWorkspaceSelfTe
   );
 
   async function refreshAndroidPermissionStatus(refreshOptions?: { silent?: boolean }) {
-    if (!isAndroidSelfTest()) {
+    if (!isAndroid.value && selfTestResult.value?.platform !== "android") {
       androidPermissionStatus.value = null;
       return;
     }
@@ -249,8 +250,9 @@ export function useSettingsWorkspaceSelfTest(options: UseSettingsWorkspaceSelfTe
     return requestAccessibilityPermission();
   }
 
-  function isAndroidSelfTest() {
-    return selfTestResult.value?.platform === "android";
+  async function handleOpenAndroidBatterySettings() {
+    const result = await openAndroidBatterySettings();
+    if (!result.success) optionsNotifyPermissionRefreshFailed(result.error);
   }
 
   async function readAndroidReporterNotificationPermission() {
@@ -275,6 +277,9 @@ export function useSettingsWorkspaceSelfTest(options: UseSettingsWorkspaceSelfTe
 
   return {
     accessibilityPermissionLoading,
+    isAndroid,
+    androidPermissionStatus,
+    handleOpenAndroidBatterySettings,
     androidNotificationPermissionLoading,
     androidReporterNotificationPermissionGranted,
     handleRequestPermission,

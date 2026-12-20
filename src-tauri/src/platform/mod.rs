@@ -1,5 +1,5 @@
 #[cfg(target_os = "android")]
-mod android;
+pub(crate) mod android;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -371,9 +371,9 @@ pub use windows::run_self_test;
 
 #[cfg(target_os = "android")]
 pub use android::{
-    get_permission_status, open_android_reporter_notification_settings,
-    request_android_accessibility_permission, request_android_notification_access,
-    request_android_usage_access,
+    get_permission_status, open_android_battery_settings,
+    open_android_reporter_notification_settings, request_android_accessibility_permission,
+    request_android_notification_access, request_android_usage_access,
 };
 #[cfg(not(target_os = "android"))]
 pub fn get_permission_status() -> Result<AndroidPermissionStatus, String> {
@@ -386,6 +386,10 @@ pub fn request_android_usage_access() -> Result<bool, String> {
 #[cfg(not(target_os = "android"))]
 pub fn request_android_notification_access() -> Result<bool, String> {
     Err("当前平台不支持 Android 通知使用权申请。".into())
+}
+#[cfg(all(mobile, not(target_os = "android")))]
+pub fn open_android_battery_settings() -> Result<(), String> {
+    Err("当前平台不支持 Android 电池设置。".into())
 }
 #[cfg(not(target_os = "android"))]
 pub fn open_android_reporter_notification_settings() -> Result<bool, String> {
@@ -407,6 +411,7 @@ pub use stub::request_accessibility_permission;
 #[cfg(target_os = "windows")]
 pub use windows::request_accessibility_permission;
 
+#[cfg(not(target_os = "android"))]
 pub fn subscribe_foreground_changes() -> Option<std::sync::mpsc::Receiver<()>> {
     #[cfg(target_os = "macos")]
     {

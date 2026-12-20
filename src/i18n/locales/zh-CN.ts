@@ -201,22 +201,6 @@ const zhCN = {
       verifyUnsupportedDetail:
         "服务端不支持新版校验接口，但上报接口可能仍可用。如需严格校验 Token/Key，请在服务端补齐 /api/activity/verify。",
     },
-    androidNotification: {
-      channelName: "Waken-Wa 后台同步",
-      channelDescription: "显示后台同步状态和快捷控制。",
-      title: "Waken-Wa",
-      running: "后台同步运行中",
-      runningDetail: "{device} 正在同步活动状态。",
-      paused: "后台同步已暂停",
-      pausedDetail: "{device} 暂未同步，点开启继续。",
-      unnamedDevice: "未命名设备",
-      setupRequired: "需要完成设置",
-      setupRequiredDetail: "请先完成连接设置后再开启同步。",
-      lastHeartbeat: "最近同步：{time}",
-      lastError: "最近错误：{error}",
-      pauseAction: "暂停",
-      startAction: "开启",
-    },
     onboarding: {
       welcomeTitle: "连接到 Waken-Wa",
       welcomeCopy: "导入后台复制的接入配置，或手动填写站点地址和 Token。",
@@ -245,8 +229,8 @@ const zhCN = {
     reporter: {
       title: "同步",
       accessibility: "打开权限设置",
-      usageAccess: "授予使用情况访问",
-      notificationAccess: "授予通知使用权",
+      usageAccess: "申请使用情况访问",
+      notificationAccess: "申请通知使用权",
     },
     general: {
       title: "通用",
@@ -261,11 +245,16 @@ const zhCN = {
     },
     notification: {
       title: "通知",
-      persistent: "常驻通知",
-      persistentHelp: "在通知栏显示同步状态和暂停、开启按钮。",
+      persistent: "通知显示详情",
+      persistentHelp: "同步期间通知栏始终显示同步状态和暂停按钮。开启后通知里会显示当前应用或窗口标题，暂停后可从通知恢复。",
       permission: "通知权限",
       permissionRequired: "需要通知权限",
       grant: "去授权",
+      battery: "电池优化",
+      batteryExempt: "已忽略电池优化",
+      batteryOptimized: "受电池优化管理",
+      batteryHelp: "锁屏后上报延迟时，可为本应用选择「不优化」。小米用户还可检查「后台自启动」和「省电策略 → 无限制」。放宽限制可能增加耗电。",
+      openBatterySettings: "打开电池设置",
     },
     extensions: {
       title: "扩展",

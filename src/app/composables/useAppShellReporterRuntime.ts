@@ -26,25 +26,36 @@ const REPORTER_SNAPSHOT_POLL_MS = 5000;
 
 export function useAppShellReporterRuntime(options: UseAppShellReporterRuntimeOptions) {
   let reporterPollingTimer: number | undefined;
-  let reporterSnapshotRefreshInFlight = false;
+  let pendingSnapshot: symbol | undefined;
 
-  async function refreshReporterSnapshot() {
-    if (!options.reporterSupported.value || options.activeSection.value === "inspiration") {
+  async function refreshReporterSnapshot(restore?: "launch" | "resume") {
+    if (!options.reporterSupported.value || (!restore && options.activeSection.value === "inspiration")) {
       return;
     }
-    if (reporterSnapshotRefreshInFlight) {
+    if (options.reporterBusy.value || (!restore && pendingSnapshot)) {
       return;
     }
 
-    reporterSnapshotRefreshInFlight = true;
+    // A late service reply must not undo a newer restore or a manual pause.
+    const request = Symbol();
+    pendingSnapshot = request;
     try {
-      const result = await getRealtimeReporterSnapshot();
+      const result = await getRealtimeReporterSnapshot(restore);
+      if (pendingSnapshot !== request) return;
       if (!result.success || !result.data) {
+        if (restore) {
+          options.notify({
+            severity: "warn",
+            summary: options.t("app.notify.reporterStartFailed"),
+            detail: options.apiErrorDetail(result.error, options.t("app.notify.reporterStartFailedDetail")),
+            life: 5000,
+          });
+        }
         return;
       }
       Object.assign(options.reporterSnapshot.value, result.data);
     } finally {
-      reporterSnapshotRefreshInFlight = false;
+      if (pendingSnapshot === request) pendingSnapshot = undefined;
     }
   }
 
@@ -82,6 +93,7 @@ export function useAppShellReporterRuntime(options: UseAppShellReporterRuntimeOp
       return;
     }
 
+    pendingSnapshot = undefined;
     options.reporterBusy.value = true;
     const reporterConfig = {
       ...options.config.value,
@@ -113,6 +125,7 @@ export function useAppShellReporterRuntime(options: UseAppShellReporterRuntimeOp
       return;
     }
 
+    pendingSnapshot = undefined;
     options.reporterBusy.value = true;
     const result = await stopRealtimeReporter();
     options.reporterBusy.value = false;

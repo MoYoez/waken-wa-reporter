@@ -201,22 +201,6 @@ const enUS = {
       verifyUnsupportedDetail:
         "The server does not support the newer verify endpoint, but the report endpoint may still work. Add /api/activity/verify on the server if strict token/key validation is required.",
     },
-    androidNotification: {
-      channelName: "Waken-Wa background sync",
-      channelDescription: "Shows background sync status and quick controls.",
-      title: "Waken-Wa",
-      running: "Background sync running",
-      runningDetail: "{device} is syncing activity status.",
-      paused: "Background sync paused",
-      pausedDetail: "{device} is not syncing. Tap Start to continue.",
-      unnamedDevice: "Unnamed device",
-      setupRequired: "Setup required",
-      setupRequiredDetail: "Finish the connection setup before starting sync.",
-      lastHeartbeat: "Last sync: {time}",
-      lastError: "Last error: {error}",
-      pauseAction: "Pause",
-      startAction: "Start",
-    },
     onboarding: {
       welcomeTitle: "Connect to Waken-Wa",
       welcomeCopy: "Import the integration config copied from the dashboard, or enter the site URL and token.",
@@ -245,8 +229,8 @@ const enUS = {
     reporter: {
       title: "Sync",
       accessibility: "Open permission settings",
-      usageAccess: "Grant usage access",
-      notificationAccess: "Grant notification access",
+      usageAccess: "Request usage access",
+      notificationAccess: "Request notification access",
     },
     general: {
       title: "General",
@@ -261,11 +245,16 @@ const enUS = {
     },
     notification: {
       title: "Notifications",
-      persistent: "Persistent notification",
-      persistentHelp: "Show sync status with pause and start actions in the notification shade.",
+      persistent: "Notification details",
+      persistentHelp: "While syncing, the notification always shows the sync status and a pause action. When on, it also shows the current app or window title, and lets you resume after pausing.",
       permission: "Notification permission",
       permissionRequired: "Notification permission required",
       grant: "Grant",
+      battery: "Battery optimization",
+      batteryExempt: "Exempt from battery optimization",
+      batteryOptimized: "Managed by battery optimization",
+      batteryHelp: "If reports are delayed while locked, choose “Don’t optimize” for this app. On Xiaomi, also check Background autostart and Battery saver → No restrictions. These options may increase battery use.",
+      openBatterySettings: "Open battery settings",
     },
     extensions: {
       title: "Extensions",

@@ -19,6 +19,7 @@ use super::messages::{
 
 pub(super) enum PostActivityResult {
     /// A plugin's `before_action` cancelled the report before it was sent.
+    #[cfg_attr(not(desktop), allow(dead_code))]
     Cancelled,
     Success {
         media_cover_url: Option<String>,

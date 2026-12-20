@@ -30,6 +30,9 @@ export function useSettingsWorkspace(
   const { notify } = createNotifier(toast, () => isNativeNotice.value);
   const {
     accessibilityPermissionLoading,
+    isAndroid,
+    androidPermissionStatus,
+    handleOpenAndroidBatterySettings,
     androidNotificationPermissionLoading,
     androidReporterNotificationPermissionGranted,
     handleRequestAndroidReporterNotificationPermission,
@@ -70,6 +73,9 @@ export function useSettingsWorkspace(
 
   return {
     accessibilityPermissionLoading,
+    isAndroid,
+    androidPermissionStatus,
+    handleOpenAndroidBatterySettings,
     androidNotificationPermissionLoading,
     androidReporterNotificationPermissionGranted,
     autostartSupported,

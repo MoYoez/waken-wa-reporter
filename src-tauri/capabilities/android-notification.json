@@ -5,9 +5,6 @@
   "windows": ["main"],
   "platforms": ["android"],
   "permissions": [
-    "notification:default",
-    "waken-android-activity:allow-start-foreground-service",
-    "waken-android-activity:allow-stop-foreground-service",
-    "waken-android-activity:allow-register-listener"
+    "notification:default"
   ]
 }

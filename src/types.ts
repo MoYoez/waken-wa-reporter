@@ -242,6 +242,7 @@ export interface RealtimeReporterSnapshot {
 export interface AndroidPermissionStatus {
   usageAccessGranted: boolean;
   notificationListenerGranted: boolean;
+  ignoringBatteryOptimizations?: boolean | null;
   error?: string | null;
 }
 

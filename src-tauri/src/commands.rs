@@ -6,6 +6,7 @@ mod runtime;
 
 use serde_json::Value;
 use tauri::AppHandle;
+#[cfg(not(target_os = "android"))]
 use tauri::State;
 
 use crate::models::{
@@ -13,6 +14,7 @@ use crate::models::{
     ClientConfig, ExistingReporterConfig, ImportedIntegrationConfig, InspirationEntryCreateInput,
     PlatformSelfTestResult, RealtimeReporterSnapshot,
 };
+#[cfg(not(target_os = "android"))]
 use crate::realtime_reporter::ReporterRuntime;
 
 #[tauri::command]
@@ -282,6 +284,59 @@ pub async fn upload_inspiration_asset(
     http::upload_inspiration_asset(config, image_data_url).await
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn start_realtime_reporter(
+    app: AppHandle,
+    config: ClientConfig,
+) -> Result<ApiResult<RealtimeReporterSnapshot>, String> {
+    let saved = crate::state_store::load_app_state(&app)?.config;
+    // The service reads the private state file. Never send a token through an Intent.
+    if (config.base_url, config.api_token, config.generated_hash_key)
+        != (saved.base_url, saved.api_token, saved.generated_hash_key)
+    {
+        return Ok(ApiResult::failure_localized(
+            400,
+            None::<String>,
+            "请先保存当前连接设置。",
+            None,
+            None,
+        ));
+    }
+    crate::android_reporter::request(app, "start").await
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn stop_realtime_reporter(
+    app: AppHandle,
+) -> Result<ApiResult<RealtimeReporterSnapshot>, String> {
+    crate::android_reporter::request(app, "pause").await
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn get_realtime_reporter_snapshot(
+    app: AppHandle,
+    restore: Option<String>,
+) -> Result<ApiResult<RealtimeReporterSnapshot>, String> {
+    let command = match restore.as_deref() {
+        Some(action @ ("launch" | "resume")) => {
+            let saved = crate::state_store::load_app_state(&app)?.config;
+            if !crate::realtime_reporter::config_is_ready(&saved) {
+                "snapshot"
+            } else if action == "launch" && saved.reporter_enabled {
+                "launch"
+            } else {
+                "resume"
+            }
+        }
+        _ => "snapshot",
+    };
+    crate::android_reporter::request(app, command).await
+}
+
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub fn start_realtime_reporter(
     app: AppHandle,
@@ -291,6 +346,7 @@ pub fn start_realtime_reporter(
     runtime::start_realtime_reporter(app, reporter, config)
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub fn stop_realtime_reporter(
     reporter: State<'_, ReporterRuntime>,
@@ -298,6 +354,7 @@ pub fn stop_realtime_reporter(
     runtime::stop_realtime_reporter(reporter)
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub fn get_realtime_reporter_snapshot(
     reporter: State<'_, ReporterRuntime>,
@@ -328,6 +385,15 @@ pub fn request_android_usage_access() -> Result<ApiResult<bool>, String> {
 #[tauri::command]
 pub fn request_android_notification_access() -> Result<ApiResult<bool>, String> {
     platform::request_android_notification_access()
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn open_android_battery_settings() -> ApiResult<bool> {
+    match crate::platform::open_android_battery_settings() {
+        Ok(()) => ApiResult::success(200, true),
+        Err(error) => ApiResult::failure_localized(400, None::<String>, error, None, None),
+    }
 }
 
 #[tauri::command]
