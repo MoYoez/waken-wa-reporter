@@ -158,7 +158,8 @@ jobs:
           dist="$GITHUB_WORKSPACE/mint-dist"
           packages="$GITHUB_WORKSPACE/mint-packages"
           mkdir -p "$packages"
-          for target in x86_64-windows aarch64-windows x86_64-linux aarch64-linux x86_64-macos aarch64-macos; do
+          # Linux links glibc so mint can dlopen libX11.
+          for target in x86_64-windows aarch64-windows x86_64-linux-gnu aarch64-linux-gnu x86_64-macos aarch64-macos; do
             zig build -Dtarget="$target" -Doptimize=ReleaseSmall --prefix "$dist/$target"
             exe=mint
             [[ "$target" == *windows ]] && exe=mint.exe
@@ -171,12 +172,6 @@ jobs:
             fi
           done
 
-      - name: upload-mint-binaries
-        uses: actions/upload-artifact@v6
-        with:
-          name: mint-binaries
-          path: mint-dist
-
       - name: upload-mint-packages
         uses: actions/upload-artifact@v6
         with:
@@ -186,7 +181,7 @@ jobs:
   build-desktop:
     name: build-desktop-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    needs: [quality-code, build-mint]
+    needs: quality-code
     # Forks and pull requests only run quality-code: the builds need signing secrets.
     if: github.repository == 'MoYoez/waken-wa-reporter' && github.event_name != 'pull_request'
     strategy:
@@ -198,19 +193,16 @@ jobs:
             platform: windows
             arch: x64
             tauri_args: --bundles msi,nsis
-            mint_target: x86_64-windows
           - os: macos-latest
             name: macos
             platform: macos
             arch: arm64
             tauri_args: --bundles dmg
-            mint_target: aarch64-macos
           - os: ubuntu-latest
             name: linux
             platform: linux
             arch: x64
             tauri_args: --bundles appimage,deb
-            mint_target: x86_64-linux
 
     steps:
       - name: checkout-code
@@ -277,21 +269,6 @@ jobs:
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           echo "PACKAGE_VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - name: download-mint
-        uses: actions/download-artifact@v6
-        with:
-          name: mint-binaries
-          path: mint-dist
-
-      # Artifacts drop the executable bit, so restore it before bundling.
-      - name: bundle-mint
-        shell: bash
-        run: |
-          exe=mint
-          [[ "${{ matrix.platform }}" == windows ]] && exe=mint.exe
-          cp "mint-dist/${{ matrix.mint_target }}/bin/$exe" src-tauri/resources/mint/
-          chmod +x "src-tauri/resources/mint/$exe"
 
       - name: build-tauri-desktop-artifact
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

@@ -187,16 +187,6 @@ export async function discoverExistingReporterConfig(): Promise<ApiResult<Existi
   return invokeApi("discover_existing_reporter_config");
 }
 
-export type ServiceState = "not-installed" | "running" | "stopped";
-
-export async function getServiceStatus(): Promise<ApiResult<ServiceState>> {
-  return invokeApi("get_service_status");
-}
-
-export async function setServiceInstalled(installed: boolean): Promise<ApiResult<ServiceState>> {
-  return invokeApi("set_service_installed", { installed });
-}
-
 export async function listPlugins(): Promise<ApiResult<PluginInfo[]>> {
   return invokeApi("list_plugins");
 }

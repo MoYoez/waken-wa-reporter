@@ -10,7 +10,3 @@
 /resources/mediaremote-adapter/*
 !/resources/mediaremote-adapter/.gitkeep
 /.cache/mediaremote-adapter/
-
-# mint watchdog binaries built by `zig build` in /mint
-/resources/mint/*
-!/resources/mint/.gitkeep

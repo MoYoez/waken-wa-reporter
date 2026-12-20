@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
 import Button from "primevue/button";
 import Select from "primevue/select";
 import ToggleSwitch from "primevue/toggleswitch";
-import { useToast } from "primevue/usetoast";
 import { useI18n } from "vue-i18n";
 
 import HelpTip from "@/app/components/HelpTip.vue";
@@ -11,9 +9,8 @@ import {
   localeOptions,
   type SupportedLocale,
 } from "@/i18n";
-import { getServiceStatus, setServiceInstalled, type ServiceState } from "@/lib/api";
 
-const props = defineProps<{
+defineProps<{
   locale: SupportedLocale;
   localeRestartRequired: boolean;
   restarting: boolean;
@@ -28,32 +25,6 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const toast = useToast();
-
-const serviceState = ref<ServiceState>("not-installed");
-const serviceBusy = ref(false);
-
-onMounted(async () => {
-  if (!props.autostartSupported) return;
-  const result = await getServiceStatus();
-  if (result.success && result.data) serviceState.value = result.data;
-});
-
-async function toggleService(installed: boolean) {
-  serviceBusy.value = true;
-  const result = await setServiceInstalled(installed);
-  serviceBusy.value = false;
-  if (result.success && result.data) {
-    serviceState.value = result.data;
-    return;
-  }
-  toast.add({
-    severity: "error",
-    summary: t("settings.general.serviceFailed"),
-    detail: result.error?.message,
-    life: 5000,
-  });
-}
 </script>
 
 <template>
@@ -96,20 +67,6 @@ async function toggleService(installed: boolean) {
           :model-value="launchOnStartup"
           input-id="settings-launch-on-startup"
           @update:model-value="emit('updateLaunchOnStartup', Boolean($event))"
-        />
-      </div>
-      <div v-if="autostartSupported" class="setting-row">
-        <div class="setting-copy">
-          <div class="setting-name">
-            <label for="settings-background-service">{{ t("settings.general.service") }}</label>
-            <HelpTip :text="t('settings.general.serviceHelp')" />
-          </div>
-        </div>
-        <ToggleSwitch
-          :model-value="serviceState !== 'not-installed'"
-          input-id="settings-background-service"
-          :disabled="serviceBusy"
-          @update:model-value="toggleService(Boolean($event))"
         />
       </div>
     </div>

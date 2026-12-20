@@ -10,7 +10,7 @@
 - [Node.js](https://nodejs.org/) 20+
 - [pnpm](https://pnpm.io/) 9+
 - [Rust](https://www.rust-lang.org/tools/install) stable
-- [Zig](https://ziglang.org/download/) 0.17.1 (needed to build the mint background service)
+- [Zig](https://ziglang.org/download/) 0.17.1 (needed to build mint)
 
 On macOS, the "Now Playing" adapter is prepared automatically during `pnpm tauri dev` / `pnpm tauri build`, so there is no manual `nowplaying-cli` install step.
 
@@ -93,17 +93,17 @@ Bundled outputs are generated under:
 src-tauri/target/release/bundle/
 ```
 
-## Background Service (mint)
+## mint
 
-`mint/` is a Zig watchdog. Build it and copy it into the resources before bundling:
+`mint/` is a minimal reporter written in Zig. It ships as a separate download, not inside the client installers:
 
 ```bash
 cd mint
+zig build test
 zig build -Doptimize=ReleaseSmall
-cp zig-out/bin/mint* ../src-tauri/resources/mint/
 ```
 
-Without it the client runs normally, but the **Background service** switch does not work. See [`mint/README_EN.md`](../mint/README_EN.md).
+Cross-compile with `-Dtarget=`. Linux targets need `-gnu` because mint loads libX11 through glibc at runtime, for example `-Dtarget=x86_64-linux-gnu`. See [`mint/README_EN.md`](../mint/README_EN.md).
 
 ## Official plugins (wasm-plugins)
 

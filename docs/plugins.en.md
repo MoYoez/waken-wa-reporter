@@ -45,10 +45,6 @@ If an update asks for different permissions (hot reload included), the plugin tu
 
 Settings declared in `plugin.yaml` become a form under **Plugin settings** below the plugin. Switches and choices save immediately; text and numbers save when you leave the field. The plugin then reloads with the new values.
 
-### Background service
-
-When the **Background service** ([mint](../mint/README_EN.md)) keeps the client running, plugins run as usual: mint starts the full client in your login session, so the plugin folder, environment variables (such as `CODEX_HOME`), and local programs (such as Discord) are the same as always.
-
 ### Plugin folder
 
 | Platform | Path |

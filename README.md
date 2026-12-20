@@ -91,7 +91,7 @@
 - 开发与构建：[`docs/development.md`](./docs/development.md)
 - Linux Wayland 前台窗口桥接：[`docs/linux-wayland-foreground-bridge.md`](./docs/linux-wayland-foreground-bridge.md)
 - 后端错误码与前端文案映射：[`docs/backend-i18n.md`](./docs/backend-i18n.md)
-- 后台服务 mint（可单独安装）：[`mint/README.md`](./mint/README.md)
+- mint（不需要客户端的最小化上报程序）：[`mint/README.md`](./mint/README.md)
 - 插件：[`docs/plugins.md`](./docs/plugins.md)，官方插件：[`wasm-plugins/README.md`](./wasm-plugins/README.md)
 
 ## 开发

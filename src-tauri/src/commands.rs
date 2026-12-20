@@ -48,14 +48,6 @@ pub fn is_autostart_enabled(app: AppHandle) -> Result<ApiResult<bool>, String> {
 }
 
 #[cfg(desktop)]
-#[tauri::command]
-pub async fn get_service_status(app: AppHandle) -> Result<ApiResult<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || crate::mint_service::get_status(app))
-        .await
-        .map_err(|error| error.to_string())
-}
-
-#[cfg(desktop)]
 type PluginListResult = Result<ApiResult<Vec<crate::plugins::PluginInfo>>, String>;
 
 /// Runs a plugin action off the main thread and returns the refreshed list.
@@ -195,20 +187,6 @@ pub async fn set_plugin_enabled(id: String, enabled: bool) -> PluginListResult {
 #[tauri::command]
 pub async fn open_plugins_dir() -> PluginListResult {
     plugin_action(crate::plugins::open_dir).await
-}
-
-/// Blocks on the UAC prompt on Windows, so it runs off the main thread.
-#[cfg(desktop)]
-#[tauri::command]
-pub async fn set_service_installed(
-    app: AppHandle,
-    installed: bool,
-) -> Result<ApiResult<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::mint_service::set_service_installed(app, installed)
-    })
-    .await
-    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

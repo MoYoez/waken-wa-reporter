@@ -6,8 +6,6 @@ mod backend_locale;
 mod commands;
 mod http_client;
 mod import_config;
-#[cfg(desktop)]
-mod mint_service;
 mod models;
 mod platform;
 #[cfg(desktop)]
@@ -193,8 +191,6 @@ pub fn run() {
         commands::restart_app,
         commands::set_autostart_enabled,
         commands::is_autostart_enabled,
-        commands::get_service_status,
-        commands::set_service_installed,
         commands::list_plugins,
         commands::install_plugin,
         commands::inspect_plugin,

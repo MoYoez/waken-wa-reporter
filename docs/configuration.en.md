@@ -62,17 +62,6 @@ Save your connection settings and start realtime sync. A separate process keeps 
 
 On Android 14 and later, a `specialUse` foreground service monitors device activity while reporting is enabled. Android 15’s six-hour `dataSync` budget does not apply. Android can still restrict network access or delay service recovery, so uninterrupted reporting is not guaranteed. Reopen the app after a force stop.
 
-## Background Service
-
-On desktop, turn on **Settings → General → Background service**. The bundled [mint](../mint/README_EN.md) watchdog then keeps the client running as a system service:
-
-- Starts the client after login and restarts it after a crash or forced quit
-- Quitting from the tray stops it until the next login
-- On Windows it is a system service, and installing or removing it needs administrator approval; the installer also offers it at the end of setup
-- On Linux it is a systemd user unit, on macOS a LaunchAgent
-
-The run config lives in `mint.yaml` (the client writes it to the app config directory, the Windows installer to the install directory).
-
 ## Device Pending Approval
 
 When the site does not auto-accept new devices and the current device has not been approved yet, the backend may return HTTP `202`. In that case, the client will:

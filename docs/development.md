@@ -10,7 +10,7 @@
 - [Node.js](https://nodejs.org/) 20+
 - [pnpm](https://pnpm.io/) 9+
 - [Rust](https://www.rust-lang.org/tools/install) stable
-- [Zig](https://ziglang.org/download/) 0.17.1（构建 mint 后台服务时需要）
+- [Zig](https://ziglang.org/download/) 0.17.1（构建 mint 时需要）
 
 macOS 的“正在播放”适配器会在 `pnpm tauri dev` / `pnpm tauri build` 时自动准备，无需手动安装 `nowplaying-cli`。
 
@@ -101,17 +101,17 @@ pnpm build
 src-tauri/target/release/bundle/
 ```
 
-## 后台服务（mint）
+## mint
 
-`mint/` 是用 Zig 编写的守护程序，打包前需要先构建并放进资源目录：
+`mint/` 是用 Zig 编写的最小化上报程序，独立于客户端发布，不打进安装包：
 
 ```bash
 cd mint
+zig build test
 zig build -Doptimize=ReleaseSmall
-cp zig-out/bin/mint* ../src-tauri/resources/mint/
 ```
 
-未构建时客户端照常运行，只是「后台服务」开关不可用。详见 [`mint/README.md`](../mint/README.md)。
+交叉编译用 `-Dtarget=`。Linux 目标要带 `-gnu`，因为 mint 运行时通过 glibc 加载 libX11，例如 `-Dtarget=x86_64-linux-gnu`。详见 [`mint/README.md`](../mint/README.md)。
 
 ## 官方插件（wasm-plugins）
 
