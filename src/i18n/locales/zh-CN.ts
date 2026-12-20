@@ -54,6 +54,7 @@ const zhCN = {
     autostartEnableFailed: "启用开机自启动失败。",
     autostartDisableFailed: "禁用开机自启动失败。",
     autostartQueryFailed: "查询开机自启动状态失败。",
+    serviceFailed: "后台服务操作失败。",
   },
   platformSelfTest: {
     summary: {
@@ -261,6 +262,9 @@ const zhCN = {
       language: "语言",
       launchOnStartup: "开机自启动",
       launchOnStartupHelp: "只控制应用随系统启动，不会自动开始同步。",
+      service: "后台服务",
+      serviceHelp: "以系统服务守护客户端：登录后自动拉起，崩溃或被结束后自动重启；从托盘退出后到下次登录前不再拉起。Windows 上安装和移除需要管理员授权。",
+      serviceFailed: "后台服务设置失败",
       restartHint: "部分文案需重启后切换。",
       restartNow: "重启",
     },

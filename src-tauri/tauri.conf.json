@@ -28,7 +28,8 @@
     "targets": "all",
     "createUpdaterArtifacts": true,
     "resources": [
-      "resources/mediaremote-adapter"
+      "resources/mediaremote-adapter",
+      "resources/mint"
     ],
     "macOS": {
       "dmg": {
@@ -52,12 +53,19 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
   },
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["waken-wa-reporter"]
+        "schemes": [
+          "waken-wa-reporter"
+        ]
       }
     },
     "updater": {

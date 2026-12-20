@@ -6,6 +6,8 @@ mod commands;
 mod discord_presence;
 mod http_client;
 mod import_config;
+#[cfg(desktop)]
+mod mint_service;
 mod models;
 mod platform;
 mod realtime_reporter;
@@ -204,6 +206,8 @@ pub fn run() {
         commands::restart_app,
         commands::set_autostart_enabled,
         commands::is_autostart_enabled,
+        commands::get_service_status,
+        commands::set_service_installed,
         commands::parse_imported_integration_config,
         commands::get_client_capabilities,
         commands::submit_activity_report,

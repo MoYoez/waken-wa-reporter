@@ -10,6 +10,7 @@
 - [Node.js](https://nodejs.org/) 20+
 - [pnpm](https://pnpm.io/) 9+
 - [Rust](https://www.rust-lang.org/tools/install) stable
+- [Zig](https://ziglang.org/download/) 0.17.1 (needed to build the mint background service)
 
 On macOS, the "Now Playing" adapter is prepared automatically during `pnpm tauri dev` / `pnpm tauri build`, so there is no manual `nowplaying-cli` install step.
 
@@ -91,6 +92,18 @@ Bundled outputs are generated under:
 ```text
 src-tauri/target/release/bundle/
 ```
+
+## Background Service (mint)
+
+`mint/` is a Zig watchdog. Build it and copy it into the resources before bundling:
+
+```bash
+cd mint
+zig build -Doptimize=ReleaseSmall
+cp zig-out/bin/mint* ../src-tauri/resources/mint/
+```
+
+Without it the client runs normally, but the **Background service** switch does not work. See [`mint/README.md`](../mint/README.md).
 
 ## CI
 

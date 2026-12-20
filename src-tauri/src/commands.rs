@@ -49,6 +49,28 @@ pub fn is_autostart_enabled(app: AppHandle) -> Result<ApiResult<bool>, String> {
     runtime::is_autostart_enabled(app)
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn get_service_status(app: AppHandle) -> Result<ApiResult<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::mint_service::get_status(app))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// Blocks on the UAC prompt on Windows, so it runs off the main thread.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn set_service_installed(
+    app: AppHandle,
+    installed: bool,
+) -> Result<ApiResult<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::mint_service::set_service_installed(app, installed)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub fn parse_imported_integration_config(
     input: String,

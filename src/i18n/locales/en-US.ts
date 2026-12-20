@@ -54,6 +54,7 @@ const enUS = {
     autostartEnableFailed: "Failed to enable launch on startup.",
     autostartDisableFailed: "Failed to disable launch on startup.",
     autostartQueryFailed: "Failed to query the launch-on-startup state.",
+    serviceFailed: "The background service operation failed.",
   },
   platformSelfTest: {
     summary: {
@@ -261,6 +262,9 @@ const enUS = {
       language: "Language",
       launchOnStartup: "Launch at login",
       launchOnStartupHelp: "Only launches the app at login. Sync does not start by itself.",
+      service: "Background service",
+      serviceHelp: "Keeps the client running as a system service: starts it after login and restarts it after a crash or forced quit. Quitting from the tray stops it until the next login. Windows asks for administrator approval to install or remove it.",
+      serviceFailed: "Could not change the background service",
       restartHint: "Some text changes after a restart.",
       restartNow: "Restart",
     },

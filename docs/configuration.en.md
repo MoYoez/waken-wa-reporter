@@ -52,6 +52,17 @@ On 64-bit Windows, choose **NetEase playback source** under **Settings → Sync*
 
 If the selected session is unavailable, Reporter skips the NetEase media sample and logs the reason. On upgrade, the previous NetEase native SMTC switch, if enabled, becomes **Native only**. Restart any running background sync after saving to apply the setting.
 
+## Background Service
+
+On desktop, turn on **Settings → General → Background service**. The bundled [mint](../mint/README.md) watchdog then keeps the client running as a system service:
+
+- Starts the client after login and restarts it after a crash or forced quit
+- Quitting from the tray stops it until the next login
+- On Windows it is a system service, and installing or removing it needs administrator approval; the installer also offers it at the end of setup
+- On Linux it is a systemd user unit, on macOS a LaunchAgent
+
+The run config lives in `mint.yaml` (the client writes it to the app config directory, the Windows installer to the install directory).
+
 ## Device Pending Approval
 
 When the site does not auto-accept new devices and the current device has not been approved yet, the backend may return HTTP `202`. In that case, the client will:
