@@ -266,10 +266,28 @@ select {
   align-content: start;
   min-width: 0;
   max-width: 880px;
+  margin-inline: auto;
 }
 
 .workspace-grid--narrow {
   max-width: 640px;
+}
+
+/* Box layout (desktop and tablet): the window is a gray frame holding the
+   sidebar, and pages sit centered in a white rounded box. */
+.app-shell:not(.phone-nav) {
+  background: var(--well);
+}
+
+.app-shell:not(.phone-nav) > .app-main {
+  margin: 10px 10px 10px 0;
+  border-radius: var(--radius);
+  background: var(--body);
+}
+
+.app-shell:not(.phone-nav) .nav-item:hover,
+.app-shell:not(.phone-nav) .nav-item.active {
+  background: var(--body);
 }
 
 .page-header {
