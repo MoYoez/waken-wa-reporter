@@ -14,9 +14,9 @@ use crate::discord_presence::DiscordPresenceRuntime;
 #[cfg(desktop)]
 use crate::models::DiscordPresenceSnapshot;
 use crate::models::{
-    ActivityPayload, AndroidPermissionStatus, ApiResult, AppStatePayload, ClientCapabilities,
-    ClientConfig, ExistingReporterConfig, ImportedIntegrationConfig, InspirationEntryCreateInput,
-    PlatformSelfTestResult, RealtimeReporterSnapshot,
+    ActivityPayload, AiAgentStatusPreview, AndroidPermissionStatus, ApiResult, AppStatePayload,
+    ClientCapabilities, ClientConfig, ExistingReporterConfig, ImportedIntegrationConfig,
+    InspirationEntryCreateInput, PlatformSelfTestResult, RealtimeReporterSnapshot,
 };
 #[cfg(not(target_os = "android"))]
 use crate::realtime_reporter::ReporterRuntime;
@@ -159,6 +159,14 @@ pub async fn get_realtime_reporter_snapshot(
 }
 
 #[cfg(not(target_os = "android"))]
+#[tauri::command]
+pub fn preview_ai_agent_status(
+    app: AppHandle,
+    config: ClientConfig,
+) -> Result<ApiResult<AiAgentStatusPreview>, String> {
+    runtime::preview_ai_agent_status(app, config)
+}
+
 #[tauri::command]
 pub fn start_realtime_reporter(
     app: AppHandle,

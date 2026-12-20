@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, watch } from "vue";
 
 import ConnectionPanel from "@/features/settings/components/ConnectionPanel.vue";
 import SettingsAboutCard from "@/features/settings/components/SettingsAboutCard.vue";
+import SettingsAiAgentCard from "@/features/settings/components/SettingsAiAgentCard.vue";
 import SettingsAndroidNotificationCard from "@/features/settings/components/SettingsAndroidNotificationCard.vue";
 import SettingsDiscordCard from "@/features/settings/components/SettingsDiscordCard.vue";
 import SettingsHeaderPanel from "@/features/settings/components/SettingsHeaderPanel.vue";
@@ -167,6 +168,13 @@ onBeforeUnmount(() => {
         @stop="$emit('stopReporter')"
         @self-test="handleSelfTest"
         @request-permission="handleRequestPermission"
+      />
+
+      <SettingsAiAgentCard
+        v-if="reporterSupported"
+        :model-value="modelValue.aiAgentBridge"
+        :client-config="modelValue"
+        @update:model-value="updateField('aiAgentBridge', $event)"
       />
 
       <SettingsAndroidNotificationCard

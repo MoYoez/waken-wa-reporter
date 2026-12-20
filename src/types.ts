@@ -48,7 +48,40 @@ export interface ClientCapabilities {
   updater: boolean;
 }
 
+export type AiAgentCharacter = "auto" | "whale" | "claude" | "gpt" | "gemini" | "kimi" | "qwen" | "grok" | "glm";
+export type AiAgentTokenGranularity = "rounded-k" | "exact" | "bucket";
+
+export interface AiAgentBridgeConfig {
+  enabled: boolean;
+  overrideForegroundWhenActive: boolean;
+  ownerLabel: string;
+  character: AiAgentCharacter;
+  tokenGranularity: AiAgentTokenGranularity;
+  activeWindowMinutes: number;
+  feastThresholdTokens: number;
+  whaleDataDir: string;
+  codexSessionsDir: string;
+  claudeProjectsDir: string;
+  enableMagpieProbe: boolean;
+  magpiePort: number;
+}
+
+export interface AiAgentStatusPreview {
+  enabled: boolean;
+  active: boolean;
+  character: string;
+  mood: string;
+  activeSources: string[];
+  todayTokens?: number | null;
+  todayTurns: number;
+  bowlsStacked: number;
+  magpieOnline: boolean;
+  processName: string;
+  processTitle: string;
+}
+
 export interface ClientConfig {
+  aiAgentBridge: AiAgentBridgeConfig;
   baseUrl: string;
   apiToken: string;
   generatedHashKey: string;

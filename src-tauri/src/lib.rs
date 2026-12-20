@@ -1,3 +1,4 @@
+mod ai_agent_bridge;
 #[cfg(target_os = "android")]
 mod android_reporter;
 #[cfg(desktop)]
@@ -203,6 +204,7 @@ pub fn run() {
         commands::probe_connectivity,
         commands::create_inspiration_entry,
         commands::upload_inspiration_asset,
+        commands::preview_ai_agent_status,
         commands::start_realtime_reporter,
         commands::stop_realtime_reporter,
         commands::get_realtime_reporter_snapshot,
@@ -231,6 +233,7 @@ pub fn run() {
         commands::probe_connectivity,
         commands::create_inspiration_entry,
         commands::upload_inspiration_asset,
+        commands::preview_ai_agent_status,
         commands::start_realtime_reporter,
         commands::stop_realtime_reporter,
         commands::get_realtime_reporter_snapshot,

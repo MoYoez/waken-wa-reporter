@@ -10,6 +10,7 @@ export {
   openAndroidBatterySettings,
   openAndroidReporterNotificationSettings,
   parseImportedIntegrationConfig,
+  previewAiAgentStatus,
   probeConnectivity,
   cancelImportQrCodeScan,
   requestAndroidNotificationAccess,

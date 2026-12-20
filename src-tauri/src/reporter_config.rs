@@ -72,6 +72,7 @@ pub fn discover_existing_reporter_config(
         found: true,
         path: Some(path.display().to_string()),
         config: Some(ClientConfig {
+            ai_agent_bridge: crate::models::AiAgentBridgeConfig::default(),
             base_url: parsed.base_url.trim_end_matches('/').to_string(),
             api_token: parsed.api_token,
             generated_hash_key: if parsed.generated_hash_key.trim().is_empty() {
