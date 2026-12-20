@@ -42,7 +42,7 @@ onErrorCaptured((error, instance, info) => {
     :placeholder="t('inspiration.placeholders.title')"
   />
 
-  <div class="field-block">
+  <div class="field-block editor-well">
     <input
       ref="bodyImageInput"
       type="file"
@@ -50,25 +50,23 @@ onErrorCaptured((error, instance, info) => {
       class="sr-only"
       @change="emit('inlineImageSelected', $event)"
     />
-    <div class="editor-bar">
-      <div class="editor-mode-tabs">
-        <button
-          type="button"
-          class="editor-mode-tab"
-          :class="{ active: composeTab === 'edit' }"
-          @click="composeTab = 'edit'"
-        >
-          {{ t("inspiration.tabs.edit") }}
-        </button>
-        <button
-          type="button"
-          class="editor-mode-tab"
-          :class="{ active: composeTab === 'preview' }"
-          @click="composeTab = 'preview'"
-        >
-          {{ t("inspiration.tabs.preview") }}
-        </button>
-      </div>
+    <div class="editor-mode-tabs">
+      <button
+        type="button"
+        class="editor-mode-tab"
+        :class="{ active: composeTab === 'edit' }"
+        @click="composeTab = 'edit'"
+      >
+        {{ t("inspiration.tabs.edit") }}
+      </button>
+      <button
+        type="button"
+        class="editor-mode-tab"
+        :class="{ active: composeTab === 'preview' }"
+        @click="composeTab = 'preview'"
+      >
+        {{ t("inspiration.tabs.preview") }}
+      </button>
     </div>
     <div v-show="composeTab === 'edit'" class="editor-tab-panel">
       <LexicalEditor

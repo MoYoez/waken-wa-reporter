@@ -891,12 +891,33 @@ button.log-row:hover {
   overflow-wrap: anywhere;
 }
 
-.editor-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
+/* Edit/preview switch sits inside the editor well, at the end of the tool row. */
+.editor-well {
+  position: relative;
+}
+
+.editor-well > .editor-mode-tabs {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--well-strong);
+}
+
+.editor-well > .editor-mode-tabs .editor-mode-tab {
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 0.86rem;
+}
+
+.editor-well .lexical-toolbar {
+  padding-right: 120px;
+}
+
+.editor-well .compose-preview {
+  padding-top: 44px;
 }
 
 .editor-mode-tabs {
