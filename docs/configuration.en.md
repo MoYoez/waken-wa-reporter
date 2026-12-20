@@ -54,7 +54,7 @@ If the selected session is unavailable, Reporter skips the NetEase media sample 
 
 ## Background Service
 
-On desktop, turn on **Settings → General → Background service**. The bundled [mint](../mint/README.md) watchdog then keeps the client running as a system service:
+On desktop, turn on **Settings → General → Background service**. The bundled [mint](../mint/README_EN.md) watchdog then keeps the client running as a system service:
 
 - Starts the client after login and restarts it after a crash or forced quit
 - Quitting from the tray stops it until the next login

@@ -89,6 +89,7 @@
 - 开发与构建：[`docs/development.md`](./docs/development.md)
 - Linux Wayland 前台窗口桥接：[`docs/linux-wayland-foreground-bridge.md`](./docs/linux-wayland-foreground-bridge.md)
 - 后端错误码与前端文案映射：[`docs/backend-i18n.md`](./docs/backend-i18n.md)
+- 后台服务 mint（可单独安装）：[`mint/README.md`](./mint/README.md)
 
 ## 开发
 

@@ -1,0 +1,6 @@
+# mint run config: copy to mint.yaml next to the executable and edit.
+name: waken-wa-reporter
+command: 'C:/Program Files/Waken-Wa-Reporter Client/waken-wa-Reporter.exe'
+args:
+  - --from-autostart
+restart_delay_ms: 3000

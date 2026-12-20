@@ -103,7 +103,7 @@ zig build -Doptimize=ReleaseSmall
 cp zig-out/bin/mint* ../src-tauri/resources/mint/
 ```
 
-Without it the client runs normally, but the **Background service** switch does not work. See [`mint/README.md`](../mint/README.md).
+Without it the client runs normally, but the **Background service** switch does not work. See [`mint/README_EN.md`](../mint/README_EN.md).
 
 ## CI
 

@@ -89,6 +89,7 @@ On desktop, closing the window keeps the app in the tray, and it can launch at l
 - Development and builds: [`docs/development.en.md`](./docs/development.en.md)
 - Linux Wayland foreground bridge: [`docs/linux-wayland-foreground-bridge.en.md`](./docs/linux-wayland-foreground-bridge.en.md)
 - Backend error codes and frontend copy mapping: [`docs/backend-i18n.en.md`](./docs/backend-i18n.en.md)
+- mint background service (installable on its own): [`mint/README_EN.md`](./mint/README_EN.md)
 
 ## Development
 
