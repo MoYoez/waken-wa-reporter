@@ -57,6 +57,128 @@ pub async fn get_service_status(app: AppHandle) -> Result<ApiResult<String>, Str
         .map_err(|error| error.to_string())
 }
 
+#[cfg(desktop)]
+type PluginListResult = Result<ApiResult<Vec<crate::plugins::PluginInfo>>, String>;
+
+/// Runs a plugin action off the main thread and returns the refreshed list.
+#[cfg(desktop)]
+async fn plugin_action(
+    action: impl FnOnce() -> Result<(), String> + Send + 'static,
+) -> PluginListResult {
+    let result = tauri::async_runtime::spawn_blocking(action)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(plugin_api(result.map(|()| crate::plugins::list())))
+}
+
+#[cfg(desktop)]
+fn plugin_api<T>(result: Result<T, String>) -> ApiResult<T> {
+    match result {
+        Ok(value) => ApiResult::success(200, value),
+        Err(error) => ApiResult::failure_localized(
+            500,
+            Some("backendErrors.pluginFailed".to_string()),
+            error,
+            None,
+            None,
+        ),
+    }
+}
+
+/// Runs a user action through the plugin action hooks: `before_action` may
+/// rewrite or cancel it, `action_middle` may handle it instead of `handler`,
+/// and `after_action` sees the outcome.
+#[cfg(desktop)]
+async fn with_action_hooks<T, F, Fut>(
+    action: crate::plugins::Action,
+    payload: T,
+    handler: F,
+) -> Result<ApiResult<Value>, String>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned,
+    F: FnOnce(T) -> Fut,
+    Fut: std::future::Future<Output = Result<ApiResult<Value>, String>>,
+{
+    use crate::plugins::{self, Before};
+
+    let payload = match plugins::before_action(action, payload) {
+        Ok(Before::Proceed(payload)) => payload,
+        Ok(Before::Cancel(reason)) => return Ok(plugin_api(Err(reason))),
+        Err(error) => return Ok(plugin_api(Err(error))),
+    };
+    let sent = serde_json::to_value(&payload).expect("action payload serializes to JSON");
+    let result = match plugins::action_middle(action, &sent) {
+        Ok(Some(result)) => ApiResult::success(200, result),
+        Ok(None) => handler(payload).await?,
+        Err(error) => return Ok(plugin_api(Err(error))),
+    };
+    let outcome = if result.success {
+        Ok(result.data.clone().unwrap_or(Value::Null))
+    } else {
+        Err(result
+            .error
+            .as_ref()
+            .map(|error| error.message.clone())
+            .unwrap_or_default())
+    };
+    plugins::after_action(action, &sent, outcome.as_ref().map_err(String::as_str));
+    Ok(result)
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub fn list_plugins() -> PluginListResult {
+    Ok(ApiResult::success(200, crate::plugins::list()))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn install_plugin(file_name: String, bytes: Vec<u8>) -> PluginListResult {
+    plugin_action(move || crate::plugins::install(&file_name, &bytes)).await
+}
+
+/// Reads a package's manifest and permissions without installing it.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn inspect_plugin(
+    file_name: String,
+    bytes: Vec<u8>,
+) -> Result<ApiResult<crate::plugins::PluginInfo>, String> {
+    let result =
+        tauri::async_runtime::spawn_blocking(move || crate::plugins::inspect(&file_name, &bytes))
+            .await
+            .map_err(|error| error.to_string())?;
+    Ok(plugin_api(result))
+}
+
+/// Downloads a package so the UI can inspect and then install the same bytes.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn download_plugin(url: String) -> Result<ApiResult<Vec<u8>>, String> {
+    let result = tauri::async_runtime::spawn_blocking(move || crate::plugins::download(&url))
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(plugin_api(result))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn uninstall_plugin(id: String) -> PluginListResult {
+    plugin_action(move || crate::plugins::uninstall(&id)).await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn set_plugin_enabled(id: String, enabled: bool) -> PluginListResult {
+    plugin_action(move || crate::plugins::set_enabled(&id, enabled)).await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn open_plugins_dir() -> PluginListResult {
+    plugin_action(crate::plugins::open_dir).await
+}
+
 /// Blocks on the UAC prompt on Windows, so it runs off the main thread.
 #[cfg(desktop)]
 #[tauri::command]
@@ -88,6 +210,15 @@ pub async fn submit_activity_report(
     config: ClientConfig,
     payload: ActivityPayload,
 ) -> Result<ApiResult<Value>, String> {
+    #[cfg(desktop)]
+    if config.plugins_enabled {
+        return with_action_hooks(
+            crate::plugins::Action::SubmitActivity,
+            payload,
+            move |payload| http::submit_activity_report(config, payload),
+        )
+        .await;
+    }
     http::submit_activity_report(config, payload).await
 }
 
@@ -115,6 +246,15 @@ pub async fn create_inspiration_entry(
     config: ClientConfig,
     input: InspirationEntryCreateInput,
 ) -> Result<ApiResult<Value>, String> {
+    #[cfg(desktop)]
+    if config.plugins_enabled {
+        return with_action_hooks(
+            crate::plugins::Action::PublishInspiration,
+            input,
+            move |input| http::create_inspiration_entry(config, input),
+        )
+        .await;
+    }
     http::create_inspiration_entry(config, input).await
 }
 

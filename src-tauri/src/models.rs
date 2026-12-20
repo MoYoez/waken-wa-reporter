@@ -406,6 +406,9 @@ pub struct ClientConfig {
     pub discord_source_id: String,
     #[serde(default)]
     pub launch_on_startup: bool,
+    /// Master switch for WASM plugins; off until the user turns it on in Settings.
+    #[serde(default)]
+    pub plugins_enabled: bool,
     #[serde(default = "default_android_reporter_notification_enabled")]
     pub android_reporter_notification_enabled: bool,
 }
@@ -441,6 +444,7 @@ impl Default for ClientConfig {
             discord_application_id: default_discord_application_id(),
             discord_source_id: default_discord_source_id(),
             launch_on_startup: false,
+            plugins_enabled: false,
             android_reporter_notification_enabled: default_android_reporter_notification_enabled(),
         }
     }

@@ -7,6 +7,7 @@ import SettingsAboutCard from "@/features/settings/components/SettingsAboutCard.
 import SettingsAiAgentCard from "@/features/settings/components/SettingsAiAgentCard.vue";
 import SettingsAndroidNotificationCard from "@/features/settings/components/SettingsAndroidNotificationCard.vue";
 import SettingsDiscordCard from "@/features/settings/components/SettingsDiscordCard.vue";
+import SettingsPluginsCard from "@/features/settings/components/SettingsPluginsCard.vue";
 import SettingsGeneralCard from "@/features/settings/components/SettingsGeneralCard.vue";
 import SettingsReporterCard from "@/features/settings/components/SettingsReporterCard.vue";
 import { useSettingsWorkspace } from "@/features/settings/composables/useSettingsWorkspace";
@@ -180,6 +181,11 @@ onBeforeUnmount(() => {
           :last-error="discordPresenceSnapshot.lastError"
           @update-application-id="updateField('discordApplicationId', $event)"
           @update-enabled="updateField('discordEnabled', $event)"
+        />
+        <SettingsPluginsCard
+          v-if="autostartSupported"
+          :enabled="modelValue.pluginsEnabled"
+          @update-enabled="updateField('pluginsEnabled', $event)"
         />
       </div>
     </section>

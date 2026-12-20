@@ -92,6 +92,7 @@ export interface ClientConfig {
   discordApplicationId: string;
   discordSourceId: string;
   launchOnStartup: boolean;
+  pluginsEnabled: boolean;
   androidReporterNotificationEnabled: boolean;
 }
 
@@ -326,4 +327,29 @@ export interface MobileConnectivityState {
   summary: string;
   detail: string;
   checkedAt?: string | null;
+}
+
+export type PluginHook =
+  | "provide"
+  | "transform"
+  | "metadata"
+  | "before_action"
+  | "action_middle"
+  | "after_action";
+
+export type PluginPermission = "network" | "filesystem" | "report_access" | "activity_control";
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  hooks: PluginHook[];
+  permissions: PluginPermission[];
+  allowedHosts: string[];
+  allowedPaths: string[];
+  enabled: boolean;
+  /** Approved before, but the manifest now asks for different permissions. */
+  permissionsChanged: boolean;
+  error: string | null;
 }

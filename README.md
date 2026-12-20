@@ -56,8 +56,9 @@
 
 - **AI Agent 状态**：只读统计本机 Claude Code、Codex 等工具的用量，活跃时作为状态上报
 - **Discord 状态**：把公开动态同步到 Discord Rich Presence
+- **插件**：安装 WASM 插件，改写、拦截或转发上报，安装前会确认权限
 
-两项默认关闭，在「设置 → 扩展」中按需开启。
+三项默认关闭，在「设置 → 扩展」中按需开启。
 
 ### 🖥️ 常驻后台
 
@@ -90,6 +91,7 @@
 - Linux Wayland 前台窗口桥接：[`docs/linux-wayland-foreground-bridge.md`](./docs/linux-wayland-foreground-bridge.md)
 - 后端错误码与前端文案映射：[`docs/backend-i18n.md`](./docs/backend-i18n.md)
 - 后台服务 mint（可单独安装）：[`mint/README.md`](./mint/README.md)
+- 插件开发（WASM，可 hook 上报行为）：[`docs/plugins.md`](./docs/plugins.md)
 
 ## 开发
 

@@ -46,7 +46,11 @@ tauri-plugin-barcode-scanner = "2.4.4"
 tauri-plugin-notification = "2.3.3"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+extism = "=1.42.0"
+notify = "=9.0.0"
+serde_yaml_ng = "=0.10.0"
 tauri-plugin-autostart = "2.5.1"
 tauri-plugin-deep-link = "2.4.9"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-updater = "2.10.1"
+zip = "=4.6.1"

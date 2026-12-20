@@ -10,6 +10,8 @@ mod import_config;
 mod mint_service;
 mod models;
 mod platform;
+#[cfg(desktop)]
+mod plugins;
 mod realtime_reporter;
 mod reporter_config;
 mod runtime_utils;
@@ -96,6 +98,8 @@ pub fn run() {
 
     let builder = builder
         .setup(|app| {
+            #[cfg(desktop)]
+            plugins::init(app.handle())?;
             #[cfg(target_os = "android")]
             {
                 app.handle()
@@ -208,6 +212,13 @@ pub fn run() {
         commands::is_autostart_enabled,
         commands::get_service_status,
         commands::set_service_installed,
+        commands::list_plugins,
+        commands::install_plugin,
+        commands::inspect_plugin,
+        commands::download_plugin,
+        commands::uninstall_plugin,
+        commands::set_plugin_enabled,
+        commands::open_plugins_dir,
         commands::parse_imported_integration_config,
         commands::get_client_capabilities,
         commands::submit_activity_report,

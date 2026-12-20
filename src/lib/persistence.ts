@@ -97,6 +97,7 @@ export const defaultClientConfig = (): ClientConfig => ({
   discordApplicationId: "",
   discordSourceId: "",
   launchOnStartup: false,
+  pluginsEnabled: false,
   androidReporterNotificationEnabled: false,
 });
 

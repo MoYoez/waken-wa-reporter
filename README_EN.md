@@ -56,8 +56,9 @@ One setting per row: connection, reported content, and performance mode all live
 
 - **AI agent status**: reads local usage of tools such as Claude Code and Codex, and reports it as your status while active
 - **Discord status**: mirrors the public feed to Discord Rich Presence
+- **Plugins**: install WASM plugins that rewrite, block, or forward reports, with a permission review before install
 
-Both are off by default. Turn them on under **Settings → Extensions**.
+All three are off by default. Turn them on under **Settings → Extensions**.
 
 ### 🖥️ Stays in the background
 
@@ -90,6 +91,7 @@ On desktop, closing the window keeps the app in the tray, and it can launch at l
 - Linux Wayland foreground bridge: [`docs/linux-wayland-foreground-bridge.en.md`](./docs/linux-wayland-foreground-bridge.en.md)
 - Backend error codes and frontend copy mapping: [`docs/backend-i18n.en.md`](./docs/backend-i18n.en.md)
 - mint background service (installable on its own): [`mint/README_EN.md`](./mint/README_EN.md)
+- Plugin development (WASM, hooks into report actions): [`docs/plugins.en.md`](./docs/plugins.en.md)
 
 ## Development
 

@@ -20,8 +20,8 @@ use crate::{
     ai_agent_bridge::{collect_ai_agent_overlay, AiAgentOverlay},
     backend_locale::BackendLocale,
     models::{
-        ApiResult, ClientConfig, NeteaseMediaSource, RealtimeReporterSnapshot, ReporterActivity,
-        ReporterLogEntry,
+        ActivityPayload, ApiResult, ClientConfig, NeteaseMediaSource, RealtimeReporterSnapshot,
+        ReporterActivity, ReporterLogEntry,
     },
     platform::{
         get_foreground_snapshot_for_reporting, get_now_playing_artwork_for_reporting,
@@ -459,9 +459,19 @@ fn run_reporter_loop(
                     effective_snapshot.process_name = overlay.preview.process_name.clone();
                     effective_snapshot.process_title = overlay.preview.process_title.clone();
                 }
+                #[cfg(desktop)]
+                let (plugin_skip, plugin_metadata) = if config.plugins_enabled {
+                    // A failing plugin is recorded and shown in Settings; skip this sample.
+                    crate::plugins::process(&mut effective_snapshot)
+                        .unwrap_or_else(|_| (true, serde_json::Map::new()))
+                } else {
+                    (false, serde_json::Map::new())
+                };
+                #[cfg(not(desktop))]
+                let (plugin_skip, plugin_metadata) = (false, serde_json::Map::new());
                 let ai_signature = ai_overlay.map_or("", |overlay| overlay.signature.as_str());
                 let signature = format!(
-                    "{}\u{1e}{}\u{1e}{}\u{1e}{:?}\u{1e}{:?}\u{1e}{}",
+                    "{}\u{1e}{}\u{1e}{}\u{1e}{:?}\u{1e}{:?}\u{1e}{}\u{1e}{}",
                     effective_snapshot.process_name,
                     effective_snapshot.process_title,
                     media.signature_for_reporting(
@@ -471,20 +481,22 @@ fn run_reporter_loop(
                     effective_snapshot.screen_locked,
                     effective_snapshot.screen_interactive,
                     ai_signature,
+                    Value::Object(plugin_metadata.clone()),
                 );
                 let same_as_last = last_signature
                     .as_ref()
                     .is_some_and(|last| last == &signature);
 
-                let should_send = if same_as_last {
-                    heartbeat_interval.is_some_and(|interval| {
-                        last_report_at
-                            .and_then(|last| SystemTime::now().duration_since(last).ok())
-                            .is_some_and(|elapsed| elapsed >= interval)
-                    })
-                } else {
-                    true
-                };
+                let should_send = !plugin_skip
+                    && if same_as_last {
+                        heartbeat_interval.is_some_and(|interval| {
+                            last_report_at
+                                .and_then(|last| SystemTime::now().duration_since(last).ok())
+                                .is_some_and(|elapsed| elapsed >= interval)
+                        })
+                    } else {
+                        true
+                    };
 
                 if should_send {
                     let is_heartbeat = same_as_last;
@@ -504,13 +516,14 @@ fn run_reporter_loop(
                     if let Some(overlay) = ai_overlay.filter(|overlay| overlay.preview.active) {
                         effective_metadata.insert("aiAgent".into(), overlay.metadata_value.clone());
                     }
+                    effective_metadata.extend(plugin_metadata);
                     let payload = build_payload(
                         &config,
                         &effective_snapshot,
                         &payload_media,
                         effective_metadata,
                     );
-                    match post_activity_blocking(&client, &config, &payload, locale) {
+                    match send_report(&client, &config, payload, locale) {
                         Ok(PostActivityResult::Success {
                             media_cover_url,
                             response_text,
@@ -560,6 +573,8 @@ fn run_reporter_loop(
                             last_signature = Some(signature);
                             last_report_at = Some(SystemTime::now());
                         }
+                        // A plugin cancelled this report; nothing was sent.
+                        Ok(PostActivityResult::Cancelled) => {}
                         Ok(PostActivityResult::PendingApproval {
                             message,
                             approval_url,
@@ -831,4 +846,56 @@ fn push_background_log(
 
 pub fn snapshot_result(runtime: &ReporterRuntime) -> ApiResult<RealtimeReporterSnapshot> {
     ApiResult::success(200, runtime.snapshot())
+}
+
+/// Sends one report. With plugins enabled, the action hooks run around the request.
+fn send_report(
+    client: &reqwest::blocking::Client,
+    config: &ClientConfig,
+    payload: ActivityPayload,
+    locale: BackendLocale,
+) -> Result<PostActivityResult, String> {
+    #[cfg(desktop)]
+    if config.plugins_enabled {
+        return send_report_with_plugins(client, config, payload, locale);
+    }
+    post_activity_blocking(client, config, &payload, locale)
+}
+
+#[cfg(desktop)]
+fn send_report_with_plugins(
+    client: &reqwest::blocking::Client,
+    config: &ClientConfig,
+    payload: ActivityPayload,
+    locale: BackendLocale,
+) -> Result<PostActivityResult, String> {
+    use crate::plugins::{self, Action, Before};
+
+    let payload = match plugins::before_action(Action::ReportActivity, payload)? {
+        Before::Proceed(payload) => payload,
+        Before::Cancel(_) => return Ok(PostActivityResult::Cancelled),
+    };
+    let result = match plugins::action_middle(Action::ReportActivity, &payload)? {
+        Some(result) => Ok(PostActivityResult::Success {
+            media_cover_url: None,
+            response_text: result.to_string(),
+        }),
+        None => post_activity_blocking(client, config, &payload, locale),
+    };
+    // after_action gets the parsed response, or the raw text when it is not JSON.
+    let outcome = match &result {
+        Ok(PostActivityResult::Success { response_text, .. }) => {
+            Ok(serde_json::from_str(response_text)
+                .unwrap_or_else(|_| Value::String(response_text.clone())))
+        }
+        Ok(PostActivityResult::PendingApproval { message, .. }) => Err(message.clone()),
+        Ok(PostActivityResult::Cancelled) => unreachable!("a cancelled report is never sent"),
+        Err(error) => Err(error.clone()),
+    };
+    plugins::after_action(
+        Action::ReportActivity,
+        &payload,
+        outcome.as_ref().map_err(String::as_str),
+    );
+    result
 }

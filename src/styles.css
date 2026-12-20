@@ -1664,3 +1664,95 @@ button.log-row:hover {
     backdrop-filter: blur(8px);
   }
 }
+
+/* Plugins: list actions, install row, and the permission review dialog. */
+.plugin-version {
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+}
+
+.plugin-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-control.plugin-install {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plugin-install .p-inputtext {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.plugin-review {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.plugin-review-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.plugin-review-name small,
+.plugin-review-description {
+  color: var(--ink-soft);
+}
+
+.plugin-review-description {
+  margin: 4px 0 0;
+}
+
+.plugin-review-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 8px;
+  color: var(--tone-warn);
+  font-weight: 500;
+}
+
+.plugin-review-warning svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.plugin-review-permissions {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plugin-review-permissions li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--well);
+}
+
+.plugin-review-permissions li[data-sensitive] {
+  background: color-mix(in srgb, var(--tone-bad) 8%, var(--well));
+}
+
+.plugin-review-permissions li[data-sensitive] b {
+  color: var(--tone-bad);
+}
+
+.plugin-review-permissions span {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
+.plugin-review-permissions code {
+  font-size: 0.8rem;
+  word-break: break-all;
+}

@@ -27,6 +27,7 @@ import type {
   InspirationEntryListResponse,
   PlatformSelfTestResult,
   RealtimeReporterSnapshot,
+  PluginInfo,
 } from "../../types";
 import { invokeApi } from "./invoke";
 
@@ -210,6 +211,34 @@ export async function getServiceStatus(): Promise<ApiResult<ServiceState>> {
 
 export async function setServiceInstalled(installed: boolean): Promise<ApiResult<ServiceState>> {
   return invokeApi("set_service_installed", { installed });
+}
+
+export async function listPlugins(): Promise<ApiResult<PluginInfo[]>> {
+  return invokeApi("list_plugins");
+}
+
+export async function inspectPlugin(fileName: string, bytes: number[]): Promise<ApiResult<PluginInfo>> {
+  return invokeApi("inspect_plugin", { fileName, bytes });
+}
+
+export async function downloadPlugin(url: string): Promise<ApiResult<number[]>> {
+  return invokeApi("download_plugin", { url });
+}
+
+export async function installPlugin(fileName: string, bytes: number[]): Promise<ApiResult<PluginInfo[]>> {
+  return invokeApi("install_plugin", { fileName, bytes });
+}
+
+export async function uninstallPlugin(id: string): Promise<ApiResult<PluginInfo[]>> {
+  return invokeApi("uninstall_plugin", { id });
+}
+
+export async function setPluginEnabled(id: string, enabled: boolean): Promise<ApiResult<PluginInfo[]>> {
+  return invokeApi("set_plugin_enabled", { id, enabled });
+}
+
+export async function openPluginsDir(): Promise<ApiResult<PluginInfo[]>> {
+  return invokeApi("open_plugins_dir");
 }
 
 export async function restartApp(): Promise<void> {
