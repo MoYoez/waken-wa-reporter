@@ -1,4 +1,4 @@
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "primevue/usetoast";
 
@@ -59,7 +59,6 @@ export function useAppShell() {
     reporterSupported,
     settingsRestarting,
     shouldShowOnboarding,
-    traySupported,
   } = useAppShellDerivedState({
     capabilities,
     config,
@@ -282,6 +281,31 @@ export function useAppShell() {
     runMobileConnectivityProbe,
   });
 
+  // Discord presence is opt-in: follow the saved toggle, restarting on saved config changes.
+  watch(
+    () => {
+      const saved = persistedConfig.value;
+      return [
+        saved.discordEnabled,
+        saved.baseUrl.trim(),
+        saved.discordApplicationId.trim(),
+      ].join("|");
+    },
+    async () => {
+      if (!hydrated.value || !discordSupported.value) {
+        return;
+      }
+      const saved = persistedConfig.value;
+      if (discordPresenceSnapshot.value.running) {
+        await handleStopDiscordPresence();
+      }
+      if (saved.discordEnabled && saved.baseUrl.trim() && saved.discordApplicationId.trim()) {
+        await handleStartDiscordPresence();
+      }
+    },
+    { flush: "sync" },
+  );
+
   useAppShellLifecycle({
     syncViewportWidth,
     syncReporterPolling,
@@ -304,16 +328,12 @@ export function useAppShell() {
     completeOnboardingSetup,
     config,
     currentLocale,
-    discordBusy,
     discordPresenceSnapshot,
-    discordSupported,
     existingReporterConfig,
     handlePendingApproval,
     handlePresetSaved,
     handleRestartApp,
-    handleStartDiscordPresence,
     handleStartReporter,
-    handleStopDiscordPresence,
     handleStopReporter,
     hasPendingSettingsChanges,
     importingReporterConfig,
@@ -339,7 +359,6 @@ export function useAppShell() {
     shouldShowOnboarding,
     skipExistingReporterConfig,
     startSetup,
-    traySupported,
     updateConfig,
     updateOnboardingDraftConfig,
     useExistingReporterConfig,

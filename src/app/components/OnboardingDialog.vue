@@ -57,65 +57,42 @@ const canComplete = computed(() => (
       <div class="onboarding-panel">
         <template v-if="!setupMode">
           <h3>{{ t("app.onboarding.welcomeTitle") }}</h3>
-          <p class="onboarding-copy">
-            {{ t("app.onboarding.welcomeCopy") }}
-          </p>
+          <p class="muted-copy">{{ t("app.onboarding.welcomeCopy") }}</p>
           <div
             v-if="reporterSupported && existingReporterConfig?.found && !reporterConfigPromptHandled"
-            class="onboarding-step onboarding-highlight"
+            class="note-block"
           >
             <strong>{{ t("app.onboarding.foundConfigTitle") }}</strong>
-            <span>{{ t("app.onboarding.foundConfigDetail") }}</span>
             <small v-if="existingReporterConfig.path">{{ existingReporterConfig.path }}</small>
             <div class="actions-row">
-              <Button
-                :label="t('app.onboarding.useExistingConfig')"
-                icon="pi pi-download"
-                :loading="importingReporterConfig"
-                @click="emit('useExistingConfig')"
-              />
               <Button
                 :label="t('app.onboarding.skipImport')"
                 severity="secondary"
                 text
+                size="small"
                 @click="emit('skipExistingConfig')"
+              />
+              <Button
+                :label="t('app.onboarding.useExistingConfig')"
+                size="small"
+                :loading="importingReporterConfig"
+                @click="emit('useExistingConfig')"
               />
             </div>
           </div>
-          <div class="onboarding-steps">
-            <div class="onboarding-step">
-              <strong>{{ t("app.onboarding.step1Title") }}</strong>
-              <span>{{ t("app.onboarding.step1Detail") }}</span>
-            </div>
-            <div class="onboarding-step">
-              <strong>{{ t("app.onboarding.step2Title") }}</strong>
-              <span>{{ t("app.onboarding.step2Detail") }}</span>
-            </div>
-            <div class="onboarding-step">
-              <strong>{{ t("app.onboarding.step3Title") }}</strong>
-              <span>{{ t("app.onboarding.step3Detail") }}</span>
-            </div>
-          </div>
           <div class="actions-row">
-            <Button
-              :label="t('app.onboarding.goToSettings')"
-              icon="pi pi-arrow-right"
-              @click="emit('startSetup')"
-            />
             <Button
               :label="t('app.onboarding.later')"
               severity="secondary"
               text
               @click="emit('close')"
             />
+            <Button :label="t('app.onboarding.goToSettings')" @click="emit('startSetup')" />
           </div>
         </template>
 
         <template v-else>
           <h3>{{ t("app.onboarding.setupTitle") }}</h3>
-          <p class="onboarding-copy">
-            {{ t("app.onboarding.setupCopy") }}
-          </p>
           <ConnectionPanel
             :model-value="modelValue"
             :capabilities="capabilities"
@@ -126,16 +103,15 @@ const canComplete = computed(() => (
           />
           <div class="actions-row">
             <Button
-              :label="t('app.onboarding.complete')"
-              icon="pi pi-check"
-              :disabled="!canComplete"
-              @click="emit('complete')"
-            />
-            <Button
               :label="t('app.onboarding.back')"
               severity="secondary"
               text
               @click="emit('back')"
+            />
+            <Button
+              :label="t('app.onboarding.complete')"
+              :disabled="!canComplete"
+              @click="emit('complete')"
             />
           </div>
         </template>

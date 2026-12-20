@@ -38,24 +38,6 @@ export function validateConfig(
   return issues;
 }
 
-export function validateDiscordPresenceConfig(
-  config: ClientConfig,
-  capabilities: ClientCapabilities = DEFAULT_CAPABILITIES,
-) {
-  if (!capabilities.discordPresence) {
-    return [];
-  }
-
-  const issues: string[] = [];
-  validateBaseUrl(config.baseUrl, issues);
-
-  if (!config.discordApplicationId.trim()) {
-    issues.push(translate("validation.discordAppIdRequired"));
-  }
-
-  return issues;
-}
-
 function validateBaseUrl(baseUrl: string, issues: string[]) {
   if (!baseUrl.trim()) {
     issues.push(translate("validation.baseUrlRequired"));

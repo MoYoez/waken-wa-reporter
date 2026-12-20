@@ -11,11 +11,13 @@ const props = defineProps<{
   modelValue: string;
   lexicalValue?: string;
   placeholder?: string;
+  imagePending: boolean;
 }>();
 
 const emit = defineEmits<{
   (event: "update:modelValue", value: string): void;
   (event: "update:lexicalValue", value: string): void;
+  (event: "insertImage"): void;
 }>();
 
 const initialConfig = computed(() => ({
@@ -57,8 +59,10 @@ const initialConfig = computed(() => ({
       :model-value="modelValue"
       :lexical-value="lexicalValue"
       :placeholder="placeholder"
+      :image-pending="imagePending"
       @update:model-value="emit('update:modelValue', $event)"
       @update:lexical-value="emit('update:lexicalValue', $event)"
+      @insert-image="emit('insertImage')"
     />
   </LexicalComposer>
 </template>

@@ -23,16 +23,12 @@ const {
   completeOnboardingSetup,
   config,
   currentLocale,
-  discordBusy,
   discordPresenceSnapshot,
-  discordSupported,
   existingReporterConfig,
   handlePendingApproval,
   handlePresetSaved,
   handleRestartApp,
-  handleStartDiscordPresence,
   handleStartReporter,
-  handleStopDiscordPresence,
   handleStopReporter,
   hasPendingSettingsChanges,
   importingReporterConfig,
@@ -58,7 +54,6 @@ const {
   shouldShowOnboarding,
   skipExistingReporterConfig,
   startSetup,
-  traySupported,
   updateConfig,
   updateOnboardingDraftConfig,
   useExistingReporterConfig,
@@ -120,10 +115,6 @@ const {
         :readiness="readiness"
         :reporter-supported="reporterSupported"
         :reporter-running="reporterSnapshot.running"
-        :discord-supported="discordSupported"
-        :discord-running="discordPresenceSnapshot.running"
-        :discord-connected="discordPresenceSnapshot.connected"
-        :tray-supported="traySupported"
         @select="selectSection"
       />
 
@@ -135,21 +126,18 @@ const {
           :capabilities="capabilities"
           :mobile-connectivity="mobileConnectivity"
           :reporter-snapshot="reporterSnapshot"
-          :discord-presence-snapshot="discordPresenceSnapshot"
           :reporter-busy="reporterBusy"
           @start-reporter="handleStartReporter"
           @stop-reporter="handleStopReporter"
           @retry-mobile-connectivity="runMobileConnectivityProbe(true)"
+          @open-logs="selectSection('realtime')"
         />
 
         <SettingsWorkspace
           v-else-if="activeSection === 'settings'"
           :model-value="config"
           :capabilities="capabilities"
-          :reporter-snapshot="reporterSnapshot"
           :discord-presence-snapshot="discordPresenceSnapshot"
-          :reporter-busy="reporterBusy"
-          :discord-busy="discordBusy"
           :verified-generated-hash-key="verifiedGeneratedHashKey"
           :locale="currentLocale"
           :locale-restart-required="localeRestartRequired"
@@ -158,10 +146,6 @@ const {
           @update:locale="applyLocale($event, true)"
           @restart-app="handleRestartApp"
           @imported="notifyImport"
-          @start-reporter="handleStartReporter"
-          @stop-reporter="handleStopReporter"
-          @start-discord-presence="handleStartDiscordPresence"
-          @stop-discord-presence="handleStopDiscordPresence"
         />
 
         <ActivityWorkspace

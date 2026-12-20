@@ -378,7 +378,6 @@ export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOp
       options.notify({
         severity: "success",
         summary: options.t("app.notify.settingsSaved"),
-        detail: options.t("app.notify.settingsSavedDetail"),
         life: 2500,
       });
     } catch (error) {
@@ -396,7 +395,6 @@ export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOp
     options.notify({
       severity: "info",
       summary: options.t("app.notify.reverted"),
-      detail: options.t("app.notify.revertedDetail"),
       life: 2500,
     });
   }

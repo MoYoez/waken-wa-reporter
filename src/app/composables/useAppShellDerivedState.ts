@@ -17,7 +17,6 @@ interface UseAppShellDerivedStateOptions {
 export function useAppShellDerivedState(options: UseAppShellDerivedStateOptions) {
   const reporterSupported = computed(() => options.capabilities.value.realtimeReporter);
   const discordSupported = computed(() => options.capabilities.value.discordPresence);
-  const traySupported = computed(() => options.capabilities.value.tray);
   const autostartSupported = computed(() => options.capabilities.value.autostart);
   const isNativeNotice = computed(() => !reporterSupported.value);
   const readiness = computed(() => {
@@ -51,6 +50,5 @@ export function useAppShellDerivedState(options: UseAppShellDerivedStateOptions)
     reporterSupported,
     settingsRestarting,
     shouldShowOnboarding,
-    traySupported,
   };
 }

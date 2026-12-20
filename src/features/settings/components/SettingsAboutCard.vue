@@ -2,8 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
-import Card from "primevue/card";
-import Message from "primevue/message";
+import { ArrowUpRight } from "@lucide/vue";
 
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -71,80 +70,44 @@ async function handleCheckForUpdate() {
 </script>
 
 <template>
-  <Card class="glass-card">
-    <template #title>
-      <div class="panel-heading">
-        <div>
-          <h3>{{ t("settings.about.title") }}</h3>
+  <section class="panel">
+    <div class="panel-heading">
+      <h3>{{ t("settings.about.title") }}</h3>
+    </div>
+    <div class="setting-list">
+      <div class="setting-row">
+        <div class="setting-copy">
+          <span>{{ t("settings.about.version") }}</span>
+          <small class="setting-value--mono">{{ version || "-" }}</small>
+          <small v-if="checkResult.kind === 'uptodate'">{{ t("settings.about.upToDate") }}</small>
+          <small v-else-if="checkResult.kind === 'installing'">
+            {{ t("settings.about.installing", { version: checkResult.nextVersion }) }}
+          </small>
+          <small v-else-if="checkResult.kind === 'error'" class="field-help-error">{{ checkResult.message }}</small>
         </div>
-      </div>
-    </template>
-    <template #content>
-      <div class="about-grid">
-        <div class="about-row">
-          <span class="about-label">{{ t("settings.about.version") }}</span>
-          <strong class="about-value about-value--mono">
-            {{ version || "—" }}
-          </strong>
-        </div>
-        <div class="about-row">
-          <span class="about-label">{{ t("settings.about.client") }}</span>
-          <button
-            type="button"
-            class="about-link"
-            @click="openExternal(CLIENT_REPO)"
-          >
-            <span>MoYoez/waken-wa-reporter</span>
-            <i class="pi pi-external-link" aria-hidden="true" />
-          </button>
-        </div>
-        <div class="about-row">
-          <span class="about-label">{{ t("settings.about.server") }}</span>
-          <button
-            type="button"
-            class="about-link"
-            @click="openExternal(SERVER_REPO)"
-          >
-            <span>MoYoez/Waken-Wa</span>
-            <i class="pi pi-external-link" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      <div v-if="updaterSupported" class="actions-row">
         <Button
+          v-if="updaterSupported"
           :label="t('settings.about.checkUpdate')"
-          icon="pi pi-refresh"
           severity="secondary"
-          outlined
+          size="small"
           :loading="checking"
           @click="handleCheckForUpdate"
         />
       </div>
-
-      <div v-if="updaterSupported" class="message-stack">
-        <Message
-          v-if="checkResult.kind === 'uptodate'"
-          severity="success"
-          :closable="false"
-        >
-          {{ t("settings.about.upToDate") }}
-        </Message>
-        <Message
-          v-else-if="checkResult.kind === 'installing'"
-          severity="info"
-          :closable="false"
-        >
-          {{ t("settings.about.installing", { version: checkResult.nextVersion }) }}
-        </Message>
-        <Message
-          v-else-if="checkResult.kind === 'error'"
-          severity="warn"
-          :closable="false"
-        >
-          {{ checkResult.message }}
-        </Message>
+      <div class="setting-row">
+        <div class="setting-copy"><span>{{ t("settings.about.client") }}</span></div>
+        <button type="button" class="setting-link" @click="openExternal(CLIENT_REPO)">
+          <span>MoYoez/waken-wa-reporter</span>
+          <ArrowUpRight :size="14" aria-hidden="true" />
+        </button>
       </div>
-    </template>
-  </Card>
+      <div class="setting-row">
+        <div class="setting-copy"><span>{{ t("settings.about.server") }}</span></div>
+        <button type="button" class="setting-link" @click="openExternal(SERVER_REPO)">
+          <span>MoYoez/Waken-Wa</span>
+          <ArrowUpRight :size="14" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  </section>
 </template>

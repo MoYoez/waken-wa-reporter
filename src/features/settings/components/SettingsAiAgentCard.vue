@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import Button from "primevue/button";
-import Card from "primevue/card";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Select from "primevue/select";
-import Tag from "primevue/tag";
 import ToggleSwitch from "primevue/toggleswitch";
+import { ChevronRight } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import HelpTip from "@/app/components/HelpTip.vue";
 import { previewAiAgentStatus } from "@/lib/api";
 import type { AiAgentBridgeConfig, AiAgentStatusPreview, ClientConfig } from "@/types";
 
@@ -21,7 +21,6 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
-const showPaths = ref(false);
 const loading = ref(false);
 const failed = ref(false);
 const preview = ref<AiAgentStatusPreview>();
@@ -43,11 +42,11 @@ const summary = computed(() => {
     ["processName", status.processName],
     ["processTitle", status.processTitle],
     ["mood", t(`settings.aiAgent.moods.${status.mood}`)],
-    ["activeSources", status.activeSources.map((source) => t(`settings.aiAgent.sources.${source}`)).join(" + ") || t("settings.notify.none")],
+    ["activeSources", status.activeSources.map((source) => t(`settings.aiAgent.sources.${source}`)).join(" + ") || "-"],
     ["bowlsStacked", status.bowlsStacked],
     ["magpieOnline", props.modelValue.enableMagpieProbe
       ? t(status.magpieOnline ? "settings.aiAgent.online" : "settings.aiAgent.offline")
-      : t("settings.tags.disabled")],
+      : "-"],
   ];
 });
 
@@ -84,140 +83,145 @@ async function refresh() {
 </script>
 
 <template>
-  <Card class="glass-card">
-    <template #title>
-      <div class="panel-heading">
-        <h3>{{ t("settings.aiAgent.title") }}</h3>
-        <Tag
-          :value="t(modelValue.enabled ? 'settings.tags.enabled' : 'settings.tags.disabled')"
-          :severity="modelValue.enabled ? 'success' : 'secondary'"
-          rounded
-        />
+  <div class="setting-row">
+    <div class="setting-copy">
+      <div class="setting-name">
+        <label for="ai-enabled">{{ t("settings.aiAgent.title") }}</label>
+        <HelpTip :text="t('settings.aiAgent.description')" />
       </div>
-    </template>
-    <template #content>
-      <div class="panel-grid">
-        <div class="reporter-enabled-card field-span-2">
-          <div class="reporter-enabled-copy">
-            <label class="field-label" for="ai-enabled">{{ t("settings.aiAgent.enable") }}</label>
-            <span>{{ t("settings.aiAgent.description") }}</span>
-          </div>
-          <ToggleSwitch
-            input-id="ai-enabled"
-            :model-value="modelValue.enabled"
-            @update:model-value="update('enabled', Boolean($event))"
+    </div>
+    <ToggleSwitch
+      input-id="ai-enabled"
+      :model-value="modelValue.enabled"
+      @update:model-value="update('enabled', Boolean($event))"
+    />
+  </div>
+
+  <div v-if="modelValue.enabled" class="setting-children">
+    <div class="setting-row">
+      <div class="setting-copy">
+        <div class="setting-name">
+          <label for="ai-override">{{ t("settings.aiAgent.override") }}</label>
+          <HelpTip :text="t('settings.aiAgent.overrideHelp')" />
+        </div>
+      </div>
+      <ToggleSwitch
+        input-id="ai-override"
+        :model-value="modelValue.overrideForegroundWhenActive"
+        @update:model-value="update('overrideForegroundWhenActive', Boolean($event))"
+      />
+    </div>
+    <div class="setting-row setting-row--field">
+      <div class="setting-copy"><span>{{ t("settings.aiAgent.character") }}</span></div>
+      <Select
+        :model-value="modelValue.character"
+        :options="characters"
+        :aria-label="t('settings.aiAgent.character')"
+        option-label="label"
+        option-value="value"
+        @update:model-value="update('character', $event)"
+      />
+    </div>
+    <div class="setting-row setting-row--field">
+      <div class="setting-copy"><span>{{ t("settings.aiAgent.granularity") }}</span></div>
+      <Select
+        :model-value="modelValue.tokenGranularity"
+        :options="granularities"
+        :aria-label="t('settings.aiAgent.granularity')"
+        option-label="label"
+        option-value="value"
+        @update:model-value="update('tokenGranularity', $event)"
+      />
+    </div>
+    <div class="setting-row setting-row--field">
+      <div class="setting-copy">
+        <div class="setting-name">
+          <span>{{ t("settings.aiAgent.owner") }}</span>
+          <HelpTip :text="t('settings.aiAgent.ownerHint')" />
+        </div>
+      </div>
+      <InputText
+        :model-value="modelValue.ownerLabel"
+        :aria-label="t('settings.aiAgent.owner')"
+        :placeholder="t('settings.aiAgent.ownerPlaceholder')"
+        @update:model-value="update('ownerLabel', $event ?? '')"
+      />
+    </div>
+    <div class="setting-row setting-row--field">
+      <div class="setting-copy">
+        <div class="setting-name">
+          <span>{{ t("settings.aiAgent.window") }}</span>
+          <HelpTip :text="t('settings.aiAgent.windowHelp')" />
+        </div>
+      </div>
+      <InputText
+        type="number" min="1" max="120"
+        class="setting-number"
+        :aria-label="t('settings.aiAgent.window')"
+        :model-value="String(modelValue.activeWindowMinutes)"
+        @update:model-value="update('activeWindowMinutes', Number($event))"
+      />
+    </div>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <div class="setting-name">
+          <label for="ai-probe">{{ t("settings.aiAgent.probe") }}</label>
+          <HelpTip :text="t('settings.aiAgent.probeHelp')" />
+        </div>
+      </div>
+      <ToggleSwitch
+        input-id="ai-probe"
+        :model-value="modelValue.enableMagpieProbe"
+        @update:model-value="update('enableMagpieProbe', Boolean($event))"
+      />
+    </div>
+    <div v-if="modelValue.enableMagpieProbe" class="setting-row setting-row--field">
+      <div class="setting-copy">
+        <div class="setting-name">
+          <span>{{ t("settings.aiAgent.port") }}</span>
+          <HelpTip :text="t('settings.aiAgent.portHint')" />
+        </div>
+      </div>
+      <InputText
+        type="number" min="1" max="65535"
+        class="setting-number"
+        :aria-label="t('settings.aiAgent.port')"
+        :model-value="String(modelValue.magpiePort)"
+        @update:model-value="update('magpiePort', Number($event))"
+      />
+    </div>
+
+    <details class="disclosure">
+      <summary><ChevronRight :size="14" class="disclosure-icon" />{{ t("settings.aiAgent.paths") }}</summary>
+      <div class="disclosure-body setting-list">
+        <div v-for="path in paths" :key="path" class="setting-row setting-row--field">
+          <div class="setting-copy"><span>{{ t(`settings.aiAgent.${path}`) }}</span></div>
+          <InputText
+            :model-value="modelValue[path]"
+            :aria-label="t(`settings.aiAgent.${path}`)"
+            :placeholder="t(path === 'whaleDataDir' ? 'settings.aiAgent.skip' : 'settings.aiAgent.detect')"
+            @update:model-value="update(path, $event ?? '')"
           />
         </div>
-        <template v-if="modelValue.enabled">
-          <div class="reporter-enabled-card field-span-2">
-            <label class="field-label" for="ai-override">{{ t("settings.aiAgent.override") }}</label>
-            <ToggleSwitch
-              input-id="ai-override"
-              :model-value="modelValue.overrideForegroundWhenActive"
-              @update:model-value="update('overrideForegroundWhenActive', Boolean($event))"
-            />
-          </div>
-          <label class="field-block">
-            <span class="field-label">{{ t("settings.aiAgent.character") }}</span>
-            <Select
-              :model-value="modelValue.character"
-              :options="characters"
-              option-label="label"
-              option-value="value"
-              @update:model-value="update('character', $event)"
-            />
-          </label>
-          <label class="field-block">
-            <span class="field-label">{{ t("settings.aiAgent.granularity") }}</span>
-            <Select
-              :model-value="modelValue.tokenGranularity"
-              :options="granularities"
-              option-label="label"
-              option-value="value"
-              @update:model-value="update('tokenGranularity', $event)"
-            />
-          </label>
-          <label class="field-block">
-            <span class="field-label">{{ t("settings.aiAgent.owner") }}</span>
-            <InputText
-              :model-value="modelValue.ownerLabel"
-              :placeholder="t('settings.aiAgent.ownerPlaceholder')"
-              @update:model-value="update('ownerLabel', $event ?? '')"
-            />
-          </label>
-          <label class="field-block">
-            <span class="field-label">{{ t("settings.aiAgent.window") }}</span>
-            <InputText
-              type="number" min="1" max="120"
-              :model-value="String(modelValue.activeWindowMinutes)"
-              @update:model-value="update('activeWindowMinutes', Number($event))"
-            />
-          </label>
-          <div class="reporter-enabled-card">
-            <label class="field-label" for="ai-probe">{{ t("settings.aiAgent.probe") }}</label>
-            <ToggleSwitch
-              input-id="ai-probe"
-              :model-value="modelValue.enableMagpieProbe"
-              @update:model-value="update('enableMagpieProbe', Boolean($event))"
-            />
-          </div>
-          <label class="field-block">
-            <span class="field-label">{{ t("settings.aiAgent.port") }}</span>
-            <InputText
-              type="number" min="1" max="65535"
-              :disabled="!modelValue.enableMagpieProbe"
-              :model-value="String(modelValue.magpiePort)"
-              @update:model-value="update('magpiePort', Number($event))"
-            />
-            <small class="field-help">{{ t("settings.aiAgent.portHint") }}</small>
-          </label>
-          <div class="advanced-timings-card field-span-2">
-            <button
-              type="button"
-              class="advanced-toggle-button"
-              :aria-expanded="showPaths"
-              @click="showPaths = !showPaths"
-            >
-              <i :class="showPaths ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" />
-              <span>{{ t("settings.aiAgent.paths") }}</span>
-            </button>
-            <div v-if="showPaths" class="advanced-timings-content advanced-timings-content--expanded">
-              <label v-for="path in paths" :key="path" class="field-block">
-                <span class="field-label">{{ t(`settings.aiAgent.${path}`) }}</span>
-                <InputText
-                  :model-value="modelValue[path]"
-                  :placeholder="t(path === 'whaleDataDir' ? 'settings.aiAgent.skip' : 'settings.aiAgent.detect')"
-                  @update:model-value="update(path, $event ?? '')"
-                />
-              </label>
-            </div>
-          </div>
-        </template>
       </div>
-      <template v-if="modelValue.enabled">
-        <div class="actions-row discord-presence-actions">
-          <Button
-            :label="t('settings.aiAgent.refresh')"
-            icon="pi pi-refresh"
-            :loading="loading"
-            @click="refresh"
-          />
-        </div>
-        <div v-if="preview" class="overview-summary discord-presence-summary" aria-live="polite">
-          <div v-for="[key, value] in summary" :key="key" class="overview-item">
-            <span>{{ t(`settings.aiAgent.${key}`) }}</span>
-            <strong>{{ value }}</strong>
-          </div>
-        </div>
-        <div class="message-stack">
-          <Message v-if="failed" severity="warn" :closable="false">
-            {{ t("settings.aiAgent.failed") }}
-          </Message>
-          <Message severity="secondary" :closable="false">
-            {{ t("settings.aiAgent.privacy") }}
-          </Message>
-        </div>
-      </template>
-    </template>
-  </Card>
+    </details>
+
+    <div class="setting-row">
+      <div class="setting-copy"><span>{{ t("settings.aiAgent.preview") }}</span></div>
+      <Button
+        :label="t('settings.aiAgent.refresh')"
+        severity="secondary"
+        size="small"
+        :loading="loading"
+        @click="refresh"
+      />
+    </div>
+    <div v-if="preview" class="stat-grid ai-agent-preview" aria-live="polite">
+      <div v-for="[key, value] in summary" :key="key" class="stat">
+        <span>{{ t(`settings.aiAgent.${key}`) }}</span>
+        <strong>{{ value }}</strong>
+      </div>
+    </div>
+    <Message v-if="failed" severity="warn" :closable="false">{{ t("settings.aiAgent.failed") }}</Message>
+  </div>
 </template>

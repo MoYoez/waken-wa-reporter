@@ -1,4 +1,5 @@
 import { computed, ref, type ComputedRef } from "vue";
+import { House, Lightbulb, ScrollText, Settings, SquarePen } from "@lucide/vue";
 
 import type { AppSection, SectionNavItem } from "@/app/types";
 
@@ -14,33 +15,28 @@ export function useAppShellNavigation(options: UseAppShellNavigationOptions) {
     {
       key: "overview",
       title: options.t("app.sections.overview.title"),
-      kicker: options.t("app.sections.overview.kicker"),
-      icon: "pi pi-home",
+      icon: House,
     },
     {
       key: "inspiration",
       title: options.t("app.sections.inspiration.title"),
-      kicker: options.t("app.sections.inspiration.kicker"),
-      icon: "pi pi-file-edit",
+      icon: Lightbulb,
     },
     {
       key: "activity",
       title: options.t("app.sections.activity.title"),
-      kicker: options.t("app.sections.activity.kicker"),
-      icon: "pi pi-pencil",
+      icon: SquarePen,
     },
     {
       key: "realtime",
       title: options.t("app.sections.realtime.title"),
-      kicker: options.t("app.sections.realtime.kicker"),
-      icon: "pi pi-chart-line",
+      icon: ScrollText,
       requiresRealtime: true,
     },
     {
       key: "settings",
       title: options.t("app.sections.settings.title"),
-      kicker: options.t("app.sections.settings.kicker"),
-      icon: "pi pi-cog",
+      icon: Settings,
     },
   ]);
 

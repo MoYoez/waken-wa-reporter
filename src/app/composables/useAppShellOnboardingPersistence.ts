@@ -42,7 +42,6 @@ export function useAppShellOnboardingPersistence(
     options.notify({
       severity: "success",
       summary: options.t("app.notify.importedExistingConfig"),
-      detail: options.t("app.notify.importedExistingConfigDetail"),
       life: 3500,
     });
     options.onboardingSetupMode.value = true;
@@ -59,7 +58,6 @@ export function useAppShellOnboardingPersistence(
     options.notify({
       severity: "success",
       summary: options.t("app.notify.onboardingDone"),
-      detail: options.t("app.notify.onboardingDoneDetail"),
       life: 2500,
     });
   }

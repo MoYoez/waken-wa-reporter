@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import PrimeVue from "primevue/config";
 import ToastService from "primevue/toastservice";
+import Tooltip from "primevue/tooltip";
 
 import App from "@/App.vue";
 import { i18n } from "@/i18n";
@@ -12,7 +13,6 @@ import "@fontsource/noto-sans-sc/400.css";
 import "@fontsource/noto-sans-sc/500.css";
 
 import "@/styles.css";
-import "primeicons/primeicons.css";
 
 const app = createApp(App);
 const pinia = createPinia();
@@ -30,4 +30,5 @@ app.use(PrimeVue, {
   },
 });
 app.use(ToastService);
+app.directive("tooltip", Tooltip);
 app.mount("#app");

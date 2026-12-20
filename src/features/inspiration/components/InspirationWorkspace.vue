@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
+import Button from "primevue/button";
+import { RefreshCw } from "@lucide/vue";
+
 import InspirationComposeCard from "@/features/inspiration/components/InspirationComposeCard.vue";
 import InspirationEntryDialog from "@/features/inspiration/components/InspirationEntryDialog.vue";
 import InspirationEntryListCard from "@/features/inspiration/components/InspirationEntryListCard.vue";
@@ -14,6 +18,8 @@ const emit = defineEmits<{
   pendingApproval: [info: PendingApprovalInfo];
   keyVerified: [generatedHashKey: string];
 }>();
+
+const { t } = useI18n();
 
 const {
   activityLoadError,
@@ -60,6 +66,10 @@ const {
 
 <template>
   <div class="workspace-grid">
+    <header class="page-header">
+      <h2>{{ t("app.sections.inspiration.title") }}</h2>
+    </header>
+
     <InspirationComposeCard
       v-model:title="compose.title"
       v-model:content="compose.content"
@@ -75,31 +85,46 @@ const {
       :activity-options="activityOptions"
       :activity-loading="activityLoading"
       :selected-snapshot-preview="selectedSnapshotPreview"
-      :loading="loading"
       :submitting="submitting"
       :upload-pending="uploadPending"
       :inline-upload-pending="inlineUploadPending"
       :config-issues="configIssues"
-      :load-error="loadError"
       :activity-load-error="activityLoadError"
       :compose-preview-html="composePreviewHtml"
-      @refresh-entries="refreshEntries"
       @refresh-activities="loadActivityOptions"
       @cover-file-selected="onCoverFileSelected"
       @inline-image-selected="onInlineImageSelected"
       @submit="submitEntry"
     />
 
-    <InspirationEntryListCard
-      :entries="entryCards"
-      :entry-count-label="entryCountLabel"
-      :loading="loading"
-      :load-error="loadError"
-      :has-more-entries="hasMoreEntries"
-      :loading-more="loadingMore"
-      @open="openEntry"
-      @load-more="loadMoreEntries"
-    />
+    <section class="panel">
+      <div class="panel-heading">
+        <h3>{{ t("inspiration.list.title") }}</h3>
+        <div class="actions-row">
+          <small v-if="entryCards.length">{{ entryCountLabel }}</small>
+          <Button
+            v-tooltip.top="t('inspiration.buttons.refresh')"
+            severity="secondary"
+            text
+            size="small"
+            :aria-label="t('inspiration.buttons.refresh')"
+            :loading="loading"
+            @click="refreshEntries"
+          >
+            <template #icon><RefreshCw :size="16" /></template>
+          </Button>
+        </div>
+      </div>
+      <InspirationEntryListCard
+        :entries="entryCards"
+        :loading="loading"
+        :load-error="loadError"
+        :has-more-entries="hasMoreEntries"
+        :loading-more="loadingMore"
+        @open="openEntry"
+        @load-more="loadMoreEntries"
+      />
+    </section>
 
     <InspirationEntryDialog
       v-model:visible="selectedEntryVisible"

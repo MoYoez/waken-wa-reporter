@@ -16,11 +16,13 @@ const props = defineProps<{
   modelValue: string;
   lexicalValue?: string;
   placeholder?: string;
+  imagePending: boolean;
 }>();
 
 const emit = defineEmits<{
   (event: "update:modelValue", value: string): void;
   (event: "update:lexicalValue", value: string): void;
+  (event: "insertImage"): void;
 }>();
 
 const {
@@ -47,12 +49,14 @@ const {
       v-model:show-link-input="showLinkInput"
       :can-undo="canUndo"
       :can-redo="canRedo"
+      :image-pending="imagePending"
       @undo="dispatchUndo"
       @redo="dispatchRedo"
       @set-block="setBlock"
       @format-text="formatText"
       @insert-list="insertList"
       @apply-link="applyLink"
+      @insert-image="emit('insertImage')"
     />
 
     <div class="lexical-editor-frame" @click="focusEditor">

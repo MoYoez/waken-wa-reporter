@@ -96,7 +96,6 @@ export function useAppShellDiscordRuntime(options: UseAppShellDiscordRuntimeOpti
     options.notify({
       severity: "success",
       summary: options.t("app.notify.discordStarted"),
-      detail: options.t("app.notify.discordStartedDetail"),
       life: 3000,
     });
   }
@@ -124,7 +123,6 @@ export function useAppShellDiscordRuntime(options: UseAppShellDiscordRuntimeOpti
     options.notify({
       severity: "success",
       summary: options.t("app.notify.discordStopped"),
-      detail: options.t("app.notify.discordStoppedDetail"),
       life: 3000,
     });
   }

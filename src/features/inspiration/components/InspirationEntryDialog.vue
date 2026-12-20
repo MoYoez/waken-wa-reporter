@@ -23,32 +23,19 @@ const { t } = useI18n();
     modal
     dismissable-mask
     :draggable="false"
+    :header="entry ? (entry.title || t('inspiration.common.untitledEntry')) : ''"
     class="entry-detail-dialog"
   >
-    <template #header>
-      <div v-if="entry" class="panel-heading">
-        <div>
-          <h3>{{ entry.title || t("inspiration.common.untitledEntry") }}</h3>
-        </div>
-        <small>{{ createdAtLabel }}</small>
-      </div>
-    </template>
-
     <div v-if="entry" class="entry-detail-content">
+      <small class="muted-copy">{{ createdAtLabel }}</small>
       <Image
         v-if="imageUrl"
         :src="imageUrl"
         :alt="t('inspiration.imageAlt.entryAttachment')"
         image-class="entry-detail-image"
       />
-      <div
-        v-if="contentHtml"
-        class="entry-content markdown-content"
-        v-html="contentHtml"
-      />
-      <blockquote v-if="entry.statusSnapshot" class="status-snapshot">
-        {{ entry.statusSnapshot }}
-      </blockquote>
+      <div v-if="contentHtml" class="entry-content markdown-content" v-html="contentHtml" />
+      <p v-if="entry.statusSnapshot" class="status-snapshot">{{ entry.statusSnapshot }}</p>
     </div>
   </Dialog>
 </template>

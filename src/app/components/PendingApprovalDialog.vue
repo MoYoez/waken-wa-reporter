@@ -23,21 +23,18 @@ const { t } = useI18n();
     dismissable-mask
     :draggable="false"
     :header="t('app.pendingApproval.header')"
-    style="width: min(560px, calc(100vw - 24px))"
+    style="width: min(480px, calc(100vw - 24px))"
     @update:visible="(nextVisible) => !nextVisible && emit('close')"
   >
-    <div class="onboarding-steps">
-      <div class="onboarding-step">
-        <strong>{{ message || t("app.pendingApproval.defaultMessage") }}</strong>
-        <span>{{ t("app.pendingApproval.detail") }}</span>
+    <div class="form-stack">
+      <p class="muted-copy">{{ message || t("app.pendingApproval.defaultMessage") }}</p>
+      <div v-if="approvalUrl" class="note-block">
+        <small>{{ t("app.pendingApproval.approvalUrl") }}</small>
+        <span class="setting-value--mono">{{ approvalUrl }}</span>
       </div>
-      <div v-if="approvalUrl" class="onboarding-step onboarding-highlight">
-        <strong>{{ t("app.pendingApproval.approvalUrl") }}</strong>
-        <span>{{ approvalUrl }}</span>
+      <div class="actions-row">
+        <Button :label="t('app.pendingApproval.confirm')" @click="emit('close')" />
       </div>
-    </div>
-    <div class="actions-row">
-      <Button :label="t('app.pendingApproval.confirm')" icon="pi pi-check" @click="emit('close')" />
     </div>
   </Dialog>
 </template>

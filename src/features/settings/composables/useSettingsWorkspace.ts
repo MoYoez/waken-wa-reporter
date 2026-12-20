@@ -2,53 +2,33 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "primevue/usetoast";
 
-import type { SupportedLocale } from "@/i18n";
-import {
-  validateDiscordPresenceConfig,
-} from "@/lib/api";
 import { resolveApiErrorMessage } from "@/lib/localizedText";
 import { createNotifier } from "@/lib/notify";
-import type {
-  ClientCapabilities,
-  ClientConfig,
-  DiscordPresenceSnapshot,
-  RealtimeReporterSnapshot,
-} from "@/types";
+import type { ClientCapabilities, ClientConfig } from "@/types";
 import { useSettingsWorkspaceSelfTest } from "@/features/settings/composables/useSettingsWorkspaceSelfTest";
 
 interface SettingsWorkspaceProps {
   modelValue: ClientConfig;
-  locale: SupportedLocale;
   capabilities: ClientCapabilities;
-  reporterSnapshot: RealtimeReporterSnapshot;
-  discordPresenceSnapshot: DiscordPresenceSnapshot;
 }
 
 interface SettingsWorkspaceCallbacks {
   onUpdateModelValue: (value: ClientConfig) => void;
-  onRestartApp: () => void;
 }
 
 export function useSettingsWorkspace(
   props: SettingsWorkspaceProps,
   callbacks: SettingsWorkspaceCallbacks,
 ) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
 
-  const configReady = computed(
-    () => !!props.modelValue.baseUrl.trim() && !!props.modelValue.apiToken.trim(),
-  );
   const reporterSupported = computed(() => props.capabilities.realtimeReporter);
   const discordSupported = computed(() => props.capabilities.discordPresence);
   const selfTestSupported = computed(() => props.capabilities.platformSelfTest);
   const autostartSupported = computed(() => props.capabilities.autostart);
   const isNativeNotice = computed(() => !props.capabilities.realtimeReporter);
   const { notify } = createNotifier(toast, () => isNativeNotice.value);
-  const discordConfigIssues = computed(() =>
-    validateDiscordPresenceConfig(props.modelValue, props.capabilities),
-  );
-  const discordConfigReady = computed(() => discordConfigIssues.value.length === 0);
   const {
     accessibilityPermissionLoading,
     androidNotificationPermissionLoading,
@@ -61,31 +41,21 @@ export function useSettingsWorkspace(
     selfTestCards,
     selfTestLoading,
     selfTestPlatformHintKey,
-    selfTestResult,
   } = useSettingsWorkspaceSelfTest({
     apiErrorDetail,
     notify,
     t: translateText,
   });
 
-  function updateField<K extends keyof ClientConfig>(key: K, value: ClientConfig[K]) {
+  function updateFields(patch: Partial<ClientConfig>) {
     callbacks.onUpdateModelValue({
       ...props.modelValue,
-      [key]: value,
+      ...patch,
     });
   }
 
-  function formatTime(value?: string | null) {
-    if (!value) {
-      return t("settings.notify.none");
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-
-    return date.toLocaleString(locale.value);
+  function updateField<K extends keyof ClientConfig>(key: K, value: ClientConfig[K]) {
+    updateFields({ [key]: value } as Partial<ClientConfig>);
   }
 
   function translateText(key: string, params?: Record<string, unknown>) {
@@ -99,23 +69,14 @@ export function useSettingsWorkspace(
     return resolveApiErrorMessage(error, translateText, fallback);
   }
 
-  function handleRestartApp() {
-    callbacks.onRestartApp();
-  }
-
   return {
     accessibilityPermissionLoading,
     androidNotificationPermissionLoading,
     androidReporterNotificationPermissionGranted,
     autostartSupported,
-    configReady,
-    discordConfigIssues,
-    discordConfigReady,
     discordSupported,
-    formatTime,
     handleRequestAndroidReporterNotificationPermission,
     handleRequestPermission,
-    handleRestartApp,
     handleSelfTest,
     refreshAndroidReporterNotificationPermission,
     refreshAndroidPermissionStatus,
@@ -123,8 +84,8 @@ export function useSettingsWorkspace(
     selfTestCards,
     selfTestLoading,
     selfTestPlatformHintKey,
-    selfTestResult,
     selfTestSupported,
     updateField,
+    updateFields,
   };
 }

@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 
 import ConnectionPanel from "@/features/settings/components/ConnectionPanel.vue";
 import SettingsAboutCard from "@/features/settings/components/SettingsAboutCard.vue";
 import SettingsAiAgentCard from "@/features/settings/components/SettingsAiAgentCard.vue";
 import SettingsAndroidNotificationCard from "@/features/settings/components/SettingsAndroidNotificationCard.vue";
 import SettingsDiscordCard from "@/features/settings/components/SettingsDiscordCard.vue";
-import SettingsHeaderPanel from "@/features/settings/components/SettingsHeaderPanel.vue";
-import SettingsLanguageCard from "@/features/settings/components/SettingsLanguageCard.vue";
-import SettingsMobileCard from "@/features/settings/components/SettingsMobileCard.vue";
+import SettingsGeneralCard from "@/features/settings/components/SettingsGeneralCard.vue";
 import SettingsReporterCard from "@/features/settings/components/SettingsReporterCard.vue";
-import SettingsStartupCard from "@/features/settings/components/SettingsStartupCard.vue";
 import { useSettingsWorkspace } from "@/features/settings/composables/useSettingsWorkspace";
 import { readDevicePlatform } from "@/lib/deviceInfo";
 import type { SupportedLocale } from "@/i18n";
@@ -18,17 +16,13 @@ import type {
   ClientCapabilities,
   ClientConfig,
   DiscordPresenceSnapshot,
-  RealtimeReporterSnapshot,
 } from "@/types";
 
 const props = defineProps<{
   modelValue: ClientConfig;
   locale: SupportedLocale;
   capabilities: ClientCapabilities;
-  reporterSnapshot: RealtimeReporterSnapshot;
   discordPresenceSnapshot: DiscordPresenceSnapshot;
-  reporterBusy: boolean;
-  discordBusy: boolean;
   verifiedGeneratedHashKey: string;
   localeRestartRequired: boolean;
   restarting: boolean;
@@ -38,25 +32,19 @@ const emit = defineEmits<{
   "update:modelValue": [value: ClientConfig];
   "update:locale": [value: SupportedLocale];
   imported: [message: string];
-  startReporter: [];
-  stopReporter: [];
-  startDiscordPresence: [];
-  stopDiscordPresence: [];
   restartApp: [];
 }>();
+
+const { t } = useI18n();
 
 const {
   accessibilityPermissionLoading,
   androidNotificationPermissionLoading,
   androidReporterNotificationPermissionGranted,
   autostartSupported,
-  configReady,
-  discordConfigIssues,
-  discordConfigReady,
   discordSupported,
   handleRequestAndroidReporterNotificationPermission,
   handleRequestPermission,
-  handleRestartApp,
   handleSelfTest,
   refreshAndroidReporterNotificationPermission,
   refreshAndroidPermissionStatus,
@@ -64,12 +52,11 @@ const {
   selfTestCards,
   selfTestLoading,
   selfTestPlatformHintKey,
-  selfTestResult,
   selfTestSupported,
   updateField,
+  updateFields,
 } = useSettingsWorkspace(props, {
   onUpdateModelValue: (value) => emit("update:modelValue", value),
-  onRestartApp: () => emit("restartApp"),
 });
 
 const isAndroid = ref(false);
@@ -129,84 +116,74 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="workspace-grid">
-    <SettingsHeaderPanel
-      :reporter-supported="reporterSupported"
-      :reporter-running="reporterSnapshot.running"
+    <header class="page-header">
+      <h2>{{ t("app.sections.settings.title") }}</h2>
+    </header>
+
+    <ConnectionPanel
+      :model-value="modelValue"
+      :capabilities="capabilities"
+      :verified-generated-hash-key="verifiedGeneratedHashKey"
+      @update:model-value="emit('update:modelValue', $event)"
+      @imported="emit('imported', $event)"
     />
 
-    <div class="settings-document">
-      <SettingsLanguageCard
-        :locale="props.locale"
-        :locale-restart-required="localeRestartRequired"
-        :restarting="restarting"
-        @update-locale="emit('update:locale', $event)"
-        @restart-app="handleRestartApp"
-      />
+    <SettingsReporterCard
+      v-if="reporterSupported"
+      :model-value="modelValue"
+      :netease-media-source-supported="capabilities.neteaseNativeSmtc"
+      :self-test-supported="selfTestSupported"
+      :self-test-loading="selfTestLoading"
+      :accessibility-permission-loading="accessibilityPermissionLoading"
+      :self-test-cards="selfTestCards"
+      :self-test-hint-key="selfTestPlatformHintKey"
+      @update-fields="updateFields"
+      @self-test="handleSelfTest"
+      @request-permission="handleRequestPermission"
+    />
 
-      <SettingsStartupCard
-        v-if="autostartSupported"
-        :enabled="modelValue.launchOnStartup"
-        @update-enabled="updateField('launchOnStartup', $event)"
-      />
+    <SettingsAndroidNotificationCard
+      v-if="isAndroid"
+      :enabled="modelValue.androidReporterNotificationEnabled"
+      :permission-granted="androidReporterNotificationPermissionGranted"
+      :permission-loading="androidNotificationPermissionLoading"
+      @update-enabled="updateField('androidReporterNotificationEnabled', $event)"
+      @request-permission="handleRequestAndroidReporterNotificationPermission"
+    />
 
-      <ConnectionPanel
-        :model-value="modelValue"
-        :capabilities="capabilities"
-        :verified-generated-hash-key="verifiedGeneratedHashKey"
-        @update:model-value="$emit('update:modelValue', $event)"
-        @imported="$emit('imported', $event)"
-      />
+    <SettingsGeneralCard
+      :locale="props.locale"
+      :locale-restart-required="localeRestartRequired"
+      :restarting="restarting"
+      :autostart-supported="autostartSupported"
+      :launch-on-startup="modelValue.launchOnStartup"
+      @update-locale="emit('update:locale', $event)"
+      @update-launch-on-startup="updateField('launchOnStartup', $event)"
+      @restart-app="emit('restartApp')"
+    />
 
-      <SettingsReporterCard
-        v-if="reporterSupported"
-        :config-ready="configReady"
-        :snapshot="reporterSnapshot"
-        :reporter-busy="reporterBusy"
-        :self-test-supported="selfTestSupported"
-        :self-test-loading="selfTestLoading"
-        :accessibility-permission-loading="accessibilityPermissionLoading"
-        :self-test-platform="selfTestResult?.platform || ''"
-        :self-test-cards="selfTestCards"
-        :self-test-hint-key="selfTestPlatformHintKey"
-        @start="$emit('startReporter')"
-        @stop="$emit('stopReporter')"
-        @self-test="handleSelfTest"
-        @request-permission="handleRequestPermission"
-      />
+    <section v-if="reporterSupported || discordSupported" class="panel">
+      <div class="panel-heading">
+        <h3>{{ t("settings.extensions.title") }}</h3>
+      </div>
+      <div class="setting-list">
+        <SettingsAiAgentCard
+          v-if="reporterSupported"
+          :model-value="modelValue.aiAgentBridge"
+          :client-config="modelValue"
+          @update:model-value="updateField('aiAgentBridge', $event)"
+        />
+        <SettingsDiscordCard
+          v-if="discordSupported"
+          :application-id="modelValue.discordApplicationId"
+          :enabled="modelValue.discordEnabled"
+          :last-error="discordPresenceSnapshot.lastError"
+          @update-application-id="updateField('discordApplicationId', $event)"
+          @update-enabled="updateField('discordEnabled', $event)"
+        />
+      </div>
+    </section>
 
-      <SettingsAiAgentCard
-        v-if="reporterSupported"
-        :model-value="modelValue.aiAgentBridge"
-        :client-config="modelValue"
-        @update:model-value="updateField('aiAgentBridge', $event)"
-      />
-
-      <SettingsAndroidNotificationCard
-        v-if="isAndroid"
-        :enabled="modelValue.androidReporterNotificationEnabled"
-        :permission-granted="androidReporterNotificationPermissionGranted"
-        :permission-loading="androidNotificationPermissionLoading"
-        @update-enabled="updateField('androidReporterNotificationEnabled', $event)"
-        @request-permission="handleRequestAndroidReporterNotificationPermission"
-      />
-
-      <SettingsMobileCard v-if="!reporterSupported" />
-
-      <SettingsDiscordCard
-        v-if="discordSupported"
-        :application-id="modelValue.discordApplicationId"
-        :enabled="modelValue.discordEnabled"
-        :snapshot="discordPresenceSnapshot"
-        :discord-busy="discordBusy"
-        :issues="discordConfigIssues"
-        :can-start="discordConfigReady"
-        @update-application-id="updateField('discordApplicationId', $event)"
-        @update-enabled="updateField('discordEnabled', $event)"
-        @start="$emit('startDiscordPresence')"
-        @stop="$emit('stopDiscordPresence')"
-      />
-
-      <SettingsAboutCard :updater-supported="capabilities.updater" />
-    </div>
+    <SettingsAboutCard :updater-supported="capabilities.updater" />
   </div>
 </template>

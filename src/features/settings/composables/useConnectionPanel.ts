@@ -40,62 +40,10 @@ export function useConnectionPanel(
   const qrScanSupported = computed(() => props.capabilities.qrImport);
   const isOnboarding = computed(() => props.variant === "onboarding");
   const currentGeneratedHashKey = computed(() => props.modelValue.generatedHashKey.trim());
-  const reporterContentOptions = computed(() => [
-    {
-      key: "reportForegroundApp" as const,
-      label: t("connectionPanel.reportContent.foreground.label"),
-      description: t("connectionPanel.reportContent.foreground.description"),
-      inputId: "report-foreground-app",
-    },
-    {
-      key: "reportWindowTitle" as const,
-      label: t("connectionPanel.reportContent.windowTitle.label"),
-      description: t("connectionPanel.reportContent.windowTitle.description"),
-      inputId: "report-window-title",
-    },
-    {
-      key: "reportMedia" as const,
-      label: t("connectionPanel.reportContent.media.label"),
-      description: t("connectionPanel.reportContent.media.description"),
-      inputId: "report-media",
-    },
-    {
-      key: "reportPlaySource" as const,
-      label: t("connectionPanel.reportContent.playSource.label"),
-      description: t("connectionPanel.reportContent.playSource.description"),
-      inputId: "report-play-source",
-    },
-    {
-      key: "reportMediaArtwork" as const,
-      label: t("connectionPanel.reportContent.mediaArtwork.label"),
-      description: t("connectionPanel.reportContent.mediaArtwork.description"),
-      inputId: "report-media-artwork",
-    },
-    {
-      key: "reportPlaybackAppIcon" as const,
-      label: t("connectionPanel.reportContent.playbackAppIcon.label"),
-      description: t("connectionPanel.reportContent.playbackAppIcon.description"),
-      inputId: "report-playback-app-icon",
-    },
-    {
-      key: "reportMediaGenre" as const,
-      label: t("connectionPanel.reportContent.mediaGenre.label"),
-      description: t("connectionPanel.reportContent.mediaGenre.description"),
-      inputId: "report-media-genre",
-    },
-  ]);
-
   function updateField<K extends keyof ClientConfig>(key: K, value: ClientConfig[K]) {
     callbacks.onUpdateModelValue({
       ...props.modelValue,
       [key]: value,
-    });
-  }
-
-  function updateFields(patch: Partial<ClientConfig>) {
-    callbacks.onUpdateModelValue({
-      ...props.modelValue,
-      ...patch,
     });
   }
 
@@ -189,10 +137,8 @@ export function useConnectionPanel(
     issues,
     qrScanInProgress,
     qrScanSupported,
-    reporterContentOptions,
     reporterSupported,
     scanImportConfigQr,
     updateField,
-    updateFields,
   };
 }

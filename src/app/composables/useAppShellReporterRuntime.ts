@@ -104,7 +104,6 @@ export function useAppShellReporterRuntime(options: UseAppShellReporterRuntimeOp
     options.notify({
       severity: "success",
       summary: options.t("app.notify.reporterStarted"),
-      detail: options.t("app.notify.reporterStartedDetail"),
       life: 3000,
     });
   }
@@ -132,7 +131,6 @@ export function useAppShellReporterRuntime(options: UseAppShellReporterRuntimeOp
     options.notify({
       severity: "success",
       summary: options.t("app.notify.reporterStopped"),
-      detail: options.t("app.notify.reporterStoppedDetail"),
       life: 3000,
     });
   }

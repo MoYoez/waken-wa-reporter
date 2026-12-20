@@ -23,6 +23,9 @@ importers:
       '@lexical/selection':
         specifier: ^0.38.1
         version: 0.38.1
+      '@lucide/vue':
+        specifier: 1.91.0
+        version: 1.91.0(vue@3.5.32(typescript@5.6.3))
       '@primevue/themes':
         specifier: ^4.5.4
         version: 4.5.4
@@ -56,9 +59,6 @@ importers:
       pinia:
         specifier: ^3.0.4
         version: 3.0.4(typescript@5.6.3)(vue@3.5.32(typescript@5.6.3))
-      primeicons:
-        specifier: ^7.0.0
-        version: 7.0.0
       primevue:
         specifier: ^4.5.4
         version: 4.5.4(vue@3.5.32(typescript@5.6.3))
@@ -355,6 +355,11 @@ packages:
     resolution: {integrity: sha512-bB0xQ/PgSYZgIuKhtPwaVMOllRq+y8bHvICBRfubzFli6VKWJQC2kB4psYYim6VxTgDDIDeUSuKZZsCL4GBa8Q==}
     peerDependencies:
       yjs: '>=13.5.22'
+
+  '@lucide/vue@1.91.0':
+    resolution: {integrity: sha512-+ELIolM2E3A6mkzgpiSCUG4gZXS4SEwPa/6YCnXUCNqEs4+KJkUdpIpAfAkoJzHiv7Wq8Gyl+L3UmBndBWWxkA==}
+    peerDependencies:
+      vue: '>=3.0.1'
 
   '@module-federation/error-codes@0.22.0':
     resolution: {integrity: sha512-xF9SjnEy7vTdx+xekjPCV5cIHOGCkdn3pIxo9vU7gEZMIw0SvAEdsy6Uh17xaCpm8V0FWvR0SZoK9Ik6jGOaug==}
@@ -1024,9 +1029,6 @@ packages:
     resolution: {integrity: sha512-OW/rX8O/jXnm82Ey1k44pObPtdblfiuWnrd8X7GJ7emImCOstunGbXUpp7HdBrFQX6rJzn3sPT397Wp5aCwCHg==}
     engines: {node: ^10 || ^12 || >=14}
 
-  primeicons@7.0.0:
-    resolution: {integrity: sha512-jK3Et9UzwzTsd6tzl2RmwrVY/b8raJ3QZLzoDACj+oTJ0oX7L9Hy+XnVwgo4QVKlKpnP/Ur13SXV/pVh4LzaDw==}
-
   primevue@4.5.4:
     resolution: {integrity: sha512-nTyEohZABFJhVIpeUxgP0EJ8vKcJAhD+Z7DYj95e7ie/MNUCjRNcGjqmE1cXtXi4z54qDfTSI9h2uJ51qz2DIw==}
     engines: {node: '>=12.11.0'}
@@ -1426,6 +1428,10 @@ snapshots:
       '@lexical/selection': 0.38.1
       lexical: 0.38.1
       yjs: 13.6.30
+
+  '@lucide/vue@1.91.0(vue@3.5.32(typescript@5.6.3))':
+    dependencies:
+      vue: 3.5.32(typescript@5.6.3)
 
   '@module-federation/error-codes@0.22.0': {}
 
@@ -2100,8 +2106,6 @@ snapshots:
       nanoid: 3.3.11
       picocolors: 1.1.1
       source-map-js: 1.2.1
-
-  primeicons@7.0.0: {}
 
   primevue@4.5.4(vue@3.5.32(typescript@5.6.3)):
     dependencies:

@@ -1,16 +1,13 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import Button from "primevue/button";
-import Image from "primevue/image";
-import Message from "primevue/message";
+import { ImagePlus } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
 defineProps<{
   coverImageDataUrl: string;
   submitting: boolean;
   uploadPending: boolean;
-  configIssues: string[];
-  loadError: string;
-  activityLoadError: string;
 }>();
 
 const emit = defineEmits<{
@@ -19,51 +16,37 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const coverInput = ref<HTMLInputElement | null>(null);
 </script>
 
 <template>
-  <div class="inspiration-upload">
-    <label class="upload-label">
+  <div class="compose-footer">
+    <div class="actions-row">
       <input
+        ref="coverInput"
         type="file"
         accept="image/png,image/jpeg,image/webp,image/gif"
+        class="sr-only"
         @change="emit('coverFileSelected', $event)"
       />
-      <span><i class="pi pi-image" /> {{ t("inspiration.buttons.selectCover") }}</span>
-    </label>
+      <img
+        v-if="coverImageDataUrl"
+        class="cover-thumb"
+        :src="coverImageDataUrl"
+        :alt="t('inspiration.imageAlt.coverPreview')"
+      />
+      <Button
+        :label="coverImageDataUrl ? t('inspiration.buttons.changeCover') : t('inspiration.buttons.selectCover')"
+        severity="secondary"
+        @click="coverInput?.click()"
+      >
+        <template #icon><ImagePlus :size="16" /></template>
+      </Button>
+    </div>
     <Button
       :label="t('inspiration.buttons.submit')"
-      icon="pi pi-send"
       :loading="submitting || uploadPending"
       @click="emit('submit')"
-    />
-  </div>
-
-  <div class="message-stack">
-    <Message v-if="configIssues.length" severity="warn" :closable="false">
-      {{ t("inspiration.help.configIssues") }}
-    </Message>
-    <Message v-if="loadError" severity="error" :closable="false">
-      {{ loadError }}
-    </Message>
-    <Message v-if="activityLoadError" severity="warn" :closable="false">
-      {{ activityLoadError }}
-    </Message>
-    <Message severity="secondary" :closable="false">
-      {{ t("inspiration.help.uploadHint") }}
-    </Message>
-  </div>
-
-  <div v-if="coverImageDataUrl" class="asset-preview">
-    <div>
-      <p class="field-label">{{ t("inspiration.fields.currentCover") }}</p>
-      <strong>{{ t("inspiration.help.currentCoverTitle") }}</strong>
-      <small>{{ t("inspiration.help.currentCoverDetail") }}</small>
-    </div>
-    <Image
-      :src="coverImageDataUrl"
-      :alt="t('inspiration.imageAlt.coverPreview')"
-      image-class="inline-preview-image"
     />
   </div>
 </template>

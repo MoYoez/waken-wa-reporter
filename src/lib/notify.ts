@@ -4,7 +4,7 @@ interface ToastLike {
   add: (payload: {
     severity: "success" | "info" | "warn" | "error";
     summary: string;
-    detail: string;
+    detail?: string;
     life?: number;
   }) => void;
 }
@@ -12,7 +12,7 @@ interface ToastLike {
 export interface NotifyPayload {
   severity: "success" | "info" | "warn" | "error";
   summary: string;
-  detail: string;
+  detail?: string;
   life?: number;
 }
 
@@ -28,7 +28,7 @@ export function createNotifier(toast: ToastLike, useNativeNotice: () => boolean)
               : payload.severity === "warn"
                 ? translate("notify.warnPrefix")
                 : translate("notify.infoPrefix");
-        window.alert(`${prefix} ${payload.summary}\n${payload.detail}`);
+        window.alert([`${prefix} ${payload.summary}`, payload.detail].filter(Boolean).join("\n"));
         return;
       }
 

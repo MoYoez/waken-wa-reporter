@@ -161,7 +161,7 @@ export function useAndroidReporterNotification(options: UseAndroidReporterNotifi
   function buildReporterNotification(): Options {
     const running = options.reporterSnapshot.value.running;
     const ready = options.readiness.value;
-    const device = options.config.value.device.trim() || options.t("overview.summary.unnamedDevice");
+    const device = options.config.value.device.trim() || options.t("app.androidNotification.unnamedDevice");
     const stateKey = running
       ? "running"
       : ready

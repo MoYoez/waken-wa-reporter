@@ -20,22 +20,6 @@ export const PERFORMANCE_PRESETS: Record<
   powersave: { pollIntervalMs: 60_000, heartbeatIntervalMs: 120_000 },
 };
 
-export function detectPerformanceMode(
-  pollIntervalMs: number,
-  heartbeatIntervalMs: number,
-): PerformanceMode {
-  for (const mode of ["realtime", "balanced", "powersave"] as const) {
-    const preset = PERFORMANCE_PRESETS[mode];
-    if (
-      preset.pollIntervalMs === pollIntervalMs &&
-      preset.heartbeatIntervalMs === heartbeatIntervalMs
-    ) {
-      return mode;
-    }
-  }
-  return "custom";
-}
-
 export interface ClientCapabilities {
   realtimeReporter: boolean;
   neteaseNativeSmtc: boolean;

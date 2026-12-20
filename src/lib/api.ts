@@ -35,5 +35,4 @@ export {
 } from "./api/autostart";
 export {
   validateConfig,
-  validateDiscordPresenceConfig,
 } from "./api/validation";

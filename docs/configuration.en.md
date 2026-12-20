@@ -17,11 +17,13 @@ After setup, the main areas are:
 
 | Page | Description |
 | --- | --- |
-| Overview | Shows connection status, background sync status, Discord status, and recent activity summary |
+| Overview | Shows the current activity, connection info, and recent sync; starts or stops background sync |
 | Inspiration | Write and publish content to Waken-Wa |
-| Activity | Manually edit and submit the current activity |
-| Realtime | Inspect automatic reporting logs, current activity, heartbeats, and errors |
-| Settings | Manage connection, language, background sync, Discord sync, launch on startup, and platform checks |
+| Manual | Manually submit the current activity |
+| Logs | Inspect automatic reporting logs and the payload of each entry |
+| Settings | Manage connection, sync, general options, extensions (AI agent, Discord), and about |
+
+On desktop, the sidebar collapses to an icon rail; hover an icon to see the page name.
 
 ## Realtime Background Sync
 
@@ -42,7 +44,7 @@ Notes:
 - Heartbeat may be set to `0`
 - If "auto-start background sync on launch" is enabled, sync starts automatically next time the app opens
 
-On 64-bit Windows, choose **NetEase playback source** under **Settings → Auto-sync content**. This setting applies when media reporting is enabled.
+On 64-bit Windows, choose **NetEase playback source** under **Settings → Sync**. This setting applies when media reporting is enabled.
 
 - **Follow Windows** (default) uses the current Windows media session.
 - **Native only (fill in progress)** uses the native session when Windows selects NetEase and fills in missing playback position and duration.
@@ -54,18 +56,18 @@ If the selected session is unavailable, Reporter skips the NetEase media sample 
 
 When the site does not auto-accept new devices and the current device has not been approved yet, the backend may return HTTP `202`. In that case, the client will:
 
-- Record the pending state in the realtime log
+- Record the pending state in the sync log
 - Show the pending approval hint and `approvalUrl` in the UI
 - Keep the sync runtime alive and recover automatically after approval
 
 ## Discord Rich Presence
 
-Desktop builds can sync this client's public feed activity to Discord Rich Presence. Before starting it, fill in these fields in Settings:
+Desktop builds can sync this client's public feed activity to Discord Rich Presence. It is off by default. Turn on **Discord status** under **Settings → Extensions** and fill in:
 
 - Site URL
 - `Discord Application ID`
 
-You can also enable auto-start so the client tries to connect to Discord Desktop on the next launch.
+Sync starts after saving and reconnects to Discord Desktop on every launch. Turn the switch off and save to stop it.
 
 ## Local State and Config Files
 

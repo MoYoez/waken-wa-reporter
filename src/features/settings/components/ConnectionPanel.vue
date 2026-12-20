@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import Card from "primevue/card";
+import InputText from "primevue/inputtext";
 import Message from "primevue/message";
-import Tag from "primevue/tag";
+import Password from "primevue/password";
+import ToggleSwitch from "primevue/toggleswitch";
+import { ChevronRight } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
-import ConnectionCoreFields from "@/features/settings/components/ConnectionCoreFields.vue";
+import HelpTip from "@/app/components/HelpTip.vue";
 import ConnectionImportSection from "@/features/settings/components/ConnectionImportSection.vue";
-import ConnectionReporterSection from "@/features/settings/components/ConnectionReporterSection.vue";
 import { useConnectionPanel } from "@/features/settings/composables/useConnectionPanel";
 import type { ClientCapabilities, ClientConfig } from "@/types";
 
@@ -33,11 +34,9 @@ const {
   qrScanInProgress,
   qrScanSupported,
   cancelImportConfigQrScan,
-  reporterContentOptions,
   reporterSupported,
   scanImportConfigQr,
   updateField,
-  updateFields,
 } = useConnectionPanel(props, {
   onUpdateModelValue: (value) => emit("update:modelValue", value),
   onImported: (message) => emit("imported", message),
@@ -45,150 +44,116 @@ const {
 </script>
 
 <template>
-  <Card class="glass-card connection-panel">
-    <template #title>
-      <div class="panel-heading">
-        <div>
-          <h3>{{ t("connectionPanel.title.title") }}</h3>
-        </div>
-        <Tag
-          :severity="issues.length ? 'warn' : 'success'"
-          :value="issues.length ? t('connectionPanel.status.pending') : t('connectionPanel.status.ready')"
-          rounded
+  <section class="panel">
+    <div v-if="!isOnboarding" class="panel-heading">
+      <h3>{{ t("connectionPanel.title") }}</h3>
+    </div>
+
+    <ConnectionImportSection
+      v-if="isOnboarding"
+      v-model:text="importPayload.text"
+      :can-scan-qr="qrScanSupported"
+      :scan-qr-loading="qrScanInProgress"
+      @import="importConfig"
+      @scan-qr="scanImportConfigQr"
+      @cancel-scan-qr="cancelImportConfigQrScan"
+    />
+
+    <div class="setting-list">
+      <div class="setting-row setting-row--field">
+        <div class="setting-copy"><span>{{ t("connectionPanel.fields.baseUrl") }}</span></div>
+        <InputText
+          :model-value="modelValue.baseUrl"
+          :aria-label="t('connectionPanel.fields.baseUrl')"
+          :placeholder="t('connectionPanel.placeholders.baseUrl')"
+          @update:model-value="updateField('baseUrl', $event ?? '')"
         />
       </div>
-    </template>
-
-    <template #content>
-      <template v-if="isOnboarding">
-        <ConnectionImportSection
-          v-model:text="importPayload.text"
-          title-key="connectionPanel.sections.onboardingImport"
-          help-key="connectionPanel.help.onboardingImport"
-          :can-scan-qr="qrScanSupported"
-          :scan-qr-loading="qrScanInProgress"
-          @import="importConfig"
-          @scan-qr="scanImportConfigQr"
-          @cancel-scan-qr="cancelImportConfigQrScan"
+      <div class="setting-row setting-row--field">
+        <div class="setting-copy"><span>{{ t("connectionPanel.fields.apiToken") }}</span></div>
+        <Password
+          :model-value="modelValue.apiToken"
+          :aria-label="t('connectionPanel.fields.apiToken')"
+          :placeholder="t('connectionPanel.placeholders.apiToken')"
+          fluid
+          toggle-mask
+          :feedback="false"
+          @update:model-value="updateField('apiToken', $event)"
         />
+      </div>
+      <div class="setting-row setting-row--field">
+        <div class="setting-copy"><span>{{ t("connectionPanel.fields.deviceName") }}</span></div>
+        <InputText
+          :model-value="modelValue.device"
+          :aria-label="t('connectionPanel.fields.deviceName')"
+          :placeholder="t('connectionPanel.placeholders.deviceName')"
+          @update:model-value="updateField('device', $event ?? '')"
+        />
+      </div>
+      <div v-if="!isOnboarding" class="setting-row setting-row--field">
+        <div class="setting-copy">
+          <div class="setting-name">
+            <span>{{ t("connectionPanel.fields.generatedHashKey") }}</span>
+            <HelpTip :text="t('connectionPanel.help.generatedHashKey')" />
+          </div>
+        </div>
+        <span class="setting-value setting-value--mono">{{ currentGeneratedHashKey || "-" }}</span>
+      </div>
+    </div>
 
-        <div class="settings-section">
-          <details class="settings-disclosure">
-            <summary class="settings-disclosure-summary">
-              <div>
-                <strong>{{ t("connectionPanel.sections.onboardingAdvanced") }}</strong>
-                <span>{{ t("connectionPanel.help.onboardingAdvanced") }}</span>
-              </div>
-              <i class="pi pi-angle-down" aria-hidden="true" />
-            </summary>
-            <div class="settings-disclosure-body">
-              <ConnectionCoreFields
-                :model-value="modelValue"
-                :current-generated-hash-key="currentGeneratedHashKey"
-                :reporter-supported="reporterSupported"
-                :show-device-name="false"
-                proxy-input-id="onboarding-use-system-proxy"
-                @update-field="updateField"
-              />
+    <template v-if="!isOnboarding">
+      <details class="disclosure">
+        <summary><ChevronRight :size="14" class="disclosure-icon" />{{ t("connectionPanel.sections.import") }}</summary>
+        <div class="disclosure-body">
+          <ConnectionImportSection
+            v-model:text="importPayload.text"
+            :can-scan-qr="qrScanSupported"
+            :scan-qr-loading="qrScanInProgress"
+            @import="importConfig"
+            @scan-qr="scanImportConfigQr"
+            @cancel-scan-qr="cancelImportConfigQrScan"
+          />
+        </div>
+      </details>
 
-              <template v-if="reporterSupported">
-                <ConnectionReporterSection
-                  :model-value="modelValue"
-                  variant="onboarding"
-                  title-key="connectionPanel.sections.onboardingReporter"
-                  help-key="connectionPanel.help.reporterOnboarding"
-                  head-class="settings-section-head settings-disclosure-subhead"
-                  :reporter-content-options="reporterContentOptions"
-                  :netease-media-source-supported="capabilities.neteaseNativeSmtc"
-                  @update-field="updateField"
-                  @update-fields="updateFields"
-                />
-              </template>
-              <div v-else class="settings-section-head settings-disclosure-subhead">
-                <strong>{{ t("connectionPanel.sections.onboardingMobile") }}</strong>
-                <span>{{ t("connectionPanel.help.mobileMode") }}</span>
+      <details class="disclosure">
+        <summary><ChevronRight :size="14" class="disclosure-icon" />{{ t("connectionPanel.sections.network") }}</summary>
+        <div class="disclosure-body setting-list">
+          <div v-if="reporterSupported" class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-name">
+                <label for="settings-use-system-proxy">{{ t("connectionPanel.fields.useSystemProxy") }}</label>
+                <HelpTip :text="t('connectionPanel.help.useSystemProxy')" />
               </div>
             </div>
-          </details>
-        </div>
-
-        <div class="settings-section">
-          <div class="settings-section-head">
-            <strong>{{ t("connectionPanel.sections.onboardingDeviceName") }}</strong>
-            <span>{{ t("connectionPanel.help.deviceName") }}</span>
+            <ToggleSwitch
+              :model-value="modelValue.useSystemProxy"
+              input-id="settings-use-system-proxy"
+              @update:model-value="updateField('useSystemProxy', Boolean($event))"
+            />
           </div>
-          <ConnectionCoreFields
-            :model-value="modelValue"
-            :current-generated-hash-key="currentGeneratedHashKey"
-            :reporter-supported="false"
-            :show-connection-fields="false"
-            :show-generated-hash-key="false"
-            :show-use-system-proxy="false"
-            device-field-class="field-block field-span-2"
-            @update-field="updateField"
-          />
-        </div>
-      </template>
-
-      <template v-else>
-        <div class="settings-section">
-          <div class="settings-section-head">
-            <strong>{{ t("connectionPanel.sections.connection") }}</strong>
-            <span>{{ t("connectionPanel.help.connection") }}</span>
-          </div>
-          <ConnectionCoreFields
-            :model-value="modelValue"
-            :current-generated-hash-key="currentGeneratedHashKey"
-            :reporter-supported="reporterSupported"
-            @update-field="updateField"
-          />
-        </div>
-
-        <div v-if="reporterSupported" class="settings-section">
-          <div class="settings-section-head">
-            <strong>{{ t("connectionPanel.sections.reporter") }}</strong>
-            <span>{{ t("connectionPanel.help.reporter") }}</span>
-          </div>
-          <ConnectionReporterSection
-            :model-value="modelValue"
-            variant="default"
-            title-key="connectionPanel.sections.reporter"
-            help-key="connectionPanel.help.reporter"
-            :show-heading="false"
-            :reporter-content-options="reporterContentOptions"
-            :netease-media-source-supported="capabilities.neteaseNativeSmtc"
-            head-class="settings-section-head"
-            @update-field="updateField"
-            @update-fields="updateFields"
-          />
-        </div>
-        <div v-else class="settings-section">
-          <div class="settings-section-head">
-            <strong>{{ t("connectionPanel.sections.mobile") }}</strong>
-            <span>{{ t("connectionPanel.help.mobileMode") }}</span>
+          <div class="setting-row setting-row--field">
+            <div class="setting-copy">
+              <div class="setting-name">
+                <span>{{ t("connectionPanel.fields.proxyUrl") }}</span>
+                <HelpTip :text="t('connectionPanel.help.proxyUrl')" />
+              </div>
+            </div>
+            <InputText
+              :model-value="modelValue.proxyUrl"
+              :aria-label="t('connectionPanel.fields.proxyUrl')"
+              :placeholder="t('connectionPanel.placeholders.proxyUrl')"
+              @update:model-value="updateField('proxyUrl', $event ?? '')"
+            />
           </div>
         </div>
-
-        <ConnectionImportSection
-          v-model:text="importPayload.text"
-          title-key="connectionPanel.sections.quickImport"
-          help-key="connectionPanel.help.import"
-          :can-scan-qr="qrScanSupported"
-          :scan-qr-loading="qrScanInProgress"
-          @import="importConfig"
-          @scan-qr="scanImportConfigQr"
-          @cancel-scan-qr="cancelImportConfigQrScan"
-        />
-      </template>
+      </details>
 
       <div class="message-stack">
-        <Message v-if="issues.length === 0" severity="success" :closable="false">
-          {{ t("connectionPanel.messages.ready") }}
-        </Message>
         <Message v-for="issue in issues" :key="issue" severity="warn" :closable="false">
           {{ issue }}
         </Message>
       </div>
     </template>
-  </Card>
+  </section>
 </template>

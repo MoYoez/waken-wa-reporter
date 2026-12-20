@@ -12,24 +12,19 @@ const { t } = useI18n();
 
 <template>
   <section class="pending-save-float" aria-live="polite">
-    <div class="pending-save-float-copy">
-      <strong>{{ t("app.pendingSave.title") }}</strong>
-      <span>{{ t("app.pendingSave.detail") }}</span>
-    </div>
+    <span>{{ t("app.pendingSave.title") }}</span>
     <div class="pending-save-float-actions">
       <Button
-        :label="t('app.pendingSave.apply')"
-        icon="pi pi-check"
-        size="small"
-        @click="emit('apply')"
-      />
-      <Button
         :label="t('app.pendingSave.revert')"
-        icon="pi pi-undo"
         severity="secondary"
-        outlined
+        text
         size="small"
         @click="emit('revert')"
+      />
+      <Button
+        :label="t('app.pendingSave.apply')"
+        size="small"
+        @click="emit('apply')"
       />
     </div>
   </section>

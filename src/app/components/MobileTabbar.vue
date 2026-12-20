@@ -21,7 +21,7 @@ const emit = defineEmits<{
       type="button"
       @click="emit('select', section.key)"
     >
-      <i :class="section.icon" />
+      <component :is="section.icon" :size="20" />
       <span>{{ section.title }}</span>
     </button>
   </nav>
