@@ -8,9 +8,15 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
+        // libX11 and the macOS frameworks are loaded with dlopen at runtime.
+        .link_libc = switch (target.result.os.tag) {
+            .linux, .macos => true,
+            else => null,
+        },
     });
     if (target.result.os.tag == .windows) {
         module.linkSystemLibrary("advapi32", .{});
+        module.linkSystemLibrary("user32", .{});
         module.linkSystemLibrary("wtsapi32", .{});
         module.linkSystemLibrary("userenv", .{});
     }

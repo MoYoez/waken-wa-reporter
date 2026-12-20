@@ -1,5 +1,5 @@
 //! Linux runs mint as a systemd user unit, macOS as a launchd LaunchAgent.
-//! Both start `mint run` in the user session; mint itself restarts the program.
+//! Both start `mint run` and restart it after a failure.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -49,17 +49,6 @@ pub fn status(ctx: Context) !config.State {
     return if (result.term.success()) .running else .stopped;
 }
 
-/// Keeps `command` running: a failed exit restarts it after the configured
-/// delay, a clean exit (the user quit the program) ends supervision.
-pub fn run(ctx: Context) !void {
-    const argv = try std.mem.concat(ctx.arena, []const u8, &.{ &.{ctx.config.command}, ctx.config.args });
-    while (true) {
-        var child = try std.process.spawn(ctx.io, .{ .argv = argv });
-        if ((try child.wait(ctx.io)).success()) return;
-        try ctx.io.sleep(.fromMilliseconds(ctx.config.restart_delay_ms), .awake);
-    }
-}
-
 fn exec(ctx: Context, argv: []const []const u8) !void {
     var child = try std.process.spawn(ctx.io, .{ .argv = argv });
     if (!(try child.wait(ctx.io)).success()) return error.CommandFailed;
@@ -96,20 +85,34 @@ fn definitionPath(ctx: Context) ![]const u8 {
 
 fn definition(ctx: Context) ![]const u8 {
     return switch (builtin.os.tag) {
+        // Foreground mode follows the desktop session; static mode starts with
+        // the user manager (at boot when lingering is enabled).
         .linux => std.fmt.allocPrint(ctx.arena,
             \\[Unit]
             \\Description={s}
-            \\After=graphical-session.target
-            \\PartOf=graphical-session.target
+            \\{s}
             \\
             \\[Service]
             \\ExecStart="{s}" run --config "{s}"
             \\Restart=on-failure
+            \\RestartSec=10
             \\
             \\[Install]
-            \\WantedBy=graphical-session.target
+            \\WantedBy={s}
             \\
-        , .{ ctx.config.name, ctx.exe_path, ctx.config_path }),
+        , .{
+            ctx.config.name,
+            switch (ctx.config.mode) {
+                .foreground => "After=graphical-session.target\nPartOf=graphical-session.target",
+                .static => "After=network-online.target",
+            },
+            ctx.exe_path,
+            ctx.config_path,
+            switch (ctx.config.mode) {
+                .foreground => "graphical-session.target",
+                .static => "default.target",
+            },
+        }),
         .macos => std.fmt.allocPrint(ctx.arena,
             \\<?xml version="1.0" encoding="UTF-8"?>
             \\<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -120,10 +123,11 @@ fn definition(ctx: Context) ![]const u8 {
             \\  <array><string>{s}</string><string>run</string><string>--config</string><string>{s}</string></array>
             \\  <key>RunAtLoad</key><true/>
             \\  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+            \\  <key>StandardErrorPath</key><string>{s}/Library/Logs/{s}.log</string>
             \\</dict>
             \\</plist>
             \\
-        , .{ ctx.config.name, ctx.exe_path, ctx.config_path }),
+        , .{ ctx.config.name, ctx.exe_path, ctx.config_path, try home(ctx), ctx.config.name }),
         else => @compileError("unsupported OS"),
     };
 }

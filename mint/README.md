@@ -1,113 +1,99 @@
-<div align="right">
-  <span>[<a href="./README_EN.md">English</a>]</span>
-  <span>[<a href="./README.md">简体中文</a>]</span>
-</div>
+<div align="center">
 
 # mint
 
-用 Zig 编写的小型守护程序：把一个程序注册为系统服务，并让它在登录用户的会话里保持运行。
+**不需要客户端的最小化 Waken-Wa 上报程序**
 
-不依赖 Rust 或客户端，可以单独安装。默认用来守护 Waken-Wa Reporter，也能守护任意程序。
+[English](./README_EN.md) · 中文
 
-| 平台 | 注册为 | 程序运行在 |
-| --- | --- | --- |
-| Windows | 系统服务（LocalSystem，开机自启） | 当前登录用户的会话 |
-| Linux | systemd 用户单元（`graphical-session.target`） | 用户会话 |
-| macOS | launchd LaunchAgent | 用户会话 |
+</div>
 
-- 程序失败退出：等待 `restart_delay_ms` 后重启
-- 程序正常退出（例如从托盘退出）：到下次登录前不再拉起
-- Windows 上程序已在运行时直接接管，不会重复启动
+一个可执行文件加一份 `mint.yaml`，向 Waken-Wa 上报当前在用的应用；没有桌面的服务器可以上报一条固定状态。不带界面，也不依赖 Waken-Wa Reporter 客户端，可以注册成系统服务开机运行。
 
-## 安装
+## 下载
 
-### 1. 下载
-
-从 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) 下载对应平台的包：
+在 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) 下载 `mint-<版本>-<平台>`：
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 / ARM64 | `mint-<版本>-x86_64-windows.zip` / `mint-<版本>-aarch64-windows.zip` |
-| Linux x64 / ARM64 | `mint-<版本>-x86_64-linux.tar.gz` / `mint-<版本>-aarch64-linux.tar.gz` |
-| macOS Intel / Apple 芯片 | `mint-<版本>-x86_64-macos.tar.gz` / `mint-<版本>-aarch64-macos.tar.gz` |
+| Windows x64 / ARM64 | `x86_64-windows.zip` / `aarch64-windows.zip` |
+| Linux x64 / ARM64（glibc） | `x86_64-linux-gnu.tar.gz` / `aarch64-linux-gnu.tar.gz` |
+| macOS Intel / Apple 芯片 | `x86_64-macos.tar.gz` / `aarch64-macos.tar.gz` |
 
-包里只有 `mint`（Windows 为 `mint.exe`）、`mint.example.yaml` 和说明文档。
+包里有 `mint`（Windows 为 `mint.exe`）、`mint.example.yaml` 和说明。
 
-### 2. 放到固定目录并编写配置
+## 快速开始
 
-解压到一个长期不动的目录。服务会记住 mint 和 `mint.yaml` 的路径，移动后需要重新安装。
+1. 解压，把 `mint.example.yaml` 复制成同目录下的 `mint.yaml`。
+2. 运行 `mint key`，把输出填到 `device_key`。
+3. 在 Waken-Wa 后台创建 API Token，填好 `base_url`、`token` 和 `device`。
+4. 运行 `mint run`，网站上出现这台设备后按 `Ctrl+C` 退出。
+5. 运行 `mint install`，以后开机自动运行。
 
-把 `mint.example.yaml` 复制为同目录下的 `mint.yaml`，改成要守护的程序：
+## 配置
 
-```yaml
-name: waken-wa-reporter
-command: 'C:/Program Files/Waken-Wa-Reporter Client/waken-wa-Reporter.exe'
-args:
-  - --from-autostart
-restart_delay_ms: 3000
-```
+`mint.yaml` 只用顶层的 `键: 值`，`#` 后是注释。值里有 `#` 或首尾空格时用单引号包起来。
 
-| 字段 | 说明 |
+| 键 | 说明 |
 | --- | --- |
-| `name` | 服务名，即 Windows 服务名、systemd 单元名或 launchd 标签 |
-| `command` | 要守护的程序，写绝对路径，或相对于 `mint.yaml` 的路径 |
-| `args` | 启动参数，可省略 |
-| `restart_delay_ms` | 失败退出后重启前等待的毫秒数 |
+| `name` | 服务名，`install`、`uninstall`、`status` 用它找服务 |
+| `base_url` | 站点地址，`http://` 或 `https://` 开头 |
+| `token` | 后台创建的 API Token |
+| `device` | 网站上显示的设备名 |
+| `device_key` | 设备标识，用 `mint key` 生成；换了等于新设备 |
+| `device_type` | `desktop`、`tablet` 或 `mobile` |
+| `mode` | `foreground` 上报前台应用，`static` 上报固定状态 |
+| `interval_seconds` | 采样间隔（秒） |
+| `heartbeat_seconds` | 状态没变时，隔多久重发一次（秒），不能小于采样间隔 |
+| `window_title` | 仅 `foreground`：是否同时上报窗口标题，`true` 或 `false` |
+| `status_name` | 仅 `static`：显示为应用名的文字 |
+| `status_title` | 仅 `static`，可不填：显示在下一行的说明 |
 
-只支持上面这种扁平写法：`key: value`、`args` 下的 `- 项`、`#` 注释。Windows 路径请用单引号或正斜杠。
+除了只属于另一种模式的键和 `status_title`，其余都必须填。配置有误时 mint 直接报错退出。
 
-### 3. 注册服务
+## 上报什么
 
-**Windows**（以管理员身份打开 PowerShell）：
+**`foreground`**，需要有人登录的桌面会话：
 
-```powershell
-cd C:\Tools\mint
-.\mint.exe install
-.\mint.exe status
+- **Windows**：前台窗口的程序名（如 `Code.exe`）和窗口标题。少数受保护的系统进程读不到，在前台时这次不报。
+- **Linux**：X11 会话和 XWayland 窗口，需要 `libX11.so.6` 和 `DISPLAY`。程序名取自 `/proc/<pid>/comm`，标题取自 `_NET_WM_NAME`。纯 Wayland 窗口读不到。
+- **macOS**：最前面窗口所属的应用名。读窗口标题需要「屏幕录制」权限，所以不报标题。
+
+**`static`**：每次上报配置里的 `status_name` 和 `status_title`，适合服务器或 NAS。
+
+规则：
+
+- 每 `interval_seconds` 采样一次。状态变了立即上报；没变时每 `heartbeat_seconds` 重发一次。
+- 请求和客户端相同：`POST /api/activity`，`push_mode` 为 `realtime`。
+- 站点返回 `202` 时，设备在等后台审核，mint 照常继续。
+- 返回 `400`、`401`、`403` 或 `404` 说明配置有误（地址或 Token 不对），mint 报错退出。
+- 网络错误和其他状态码会在下次采样时重试。
+
+## 作为服务运行
+
+```text
+mint install    注册并启动服务
+mint uninstall  停止并移除服务
+mint status     输出 not-installed、running 或 stopped
+mint run        在当前终端上报，Ctrl+C 退出
+mint key        输出一个新的 device_key
 ```
 
-**Linux**（普通用户，不需要 sudo；需要 systemd 用户会话，GNOME / KDE 默认支持）：
+除 `key` 外都可加 `--config <路径>`，默认读取可执行文件旁边的 `mint.yaml`。服务里记的是 mint 和配置文件的绝对路径，移动文件后要重新 `install`。
 
-```bash
-cd ~/.local/opt/mint
-chmod +x mint
-./mint install
-./mint status
-```
-
-**macOS**：
-
-```bash
-cd ~/Applications/mint
-xattr -c mint   # 通过浏览器下载时需要，解除隔离标记
-./mint install
-./mint status
-```
-
-`status` 输出 `running`、`stopped` 或 `not-installed`。配置不在 mint 同目录时，在命令后加 `--config <路径>`。
-
-### 4. 卸载
-
-```bash
-mint uninstall
-```
-
-Windows 需要管理员权限。卸载只移除服务，不会关闭正在运行的程序。
-
-## 与客户端的关系
-
-客户端已内置 mint：在「设置 → 通用 → 后台服务」可以一键开启，Windows 安装包结束时也会询问。已经通过客户端开启时，不要再用同一个 `name` 单独安装。
-
-mint 在你的登录会话里启动完整的客户端，所以[插件](../docs/plugins.md)照常运行：插件目录、环境变量和本机程序（如 Discord）都和手动打开客户端时一样。
+| 系统 | 方式 | 说明 |
+| --- | --- | --- |
+| Windows | 系统服务 | 在管理员终端运行 `install`。`foreground` 模式由服务在登录用户的会话里启动 `mint run`，退出后 10 秒重启；`static` 模式由服务直接上报，开机不用登录 |
+| Linux | systemd 用户单元 | 写到 `~/.config/systemd/user/<name>.service`。`foreground` 跟随图形会话，桌面环境要把 `DISPLAY` 导入 systemd 用户实例（GNOME、KDE 默认会）。`static` 挂在 `default.target`，要开机不登录也运行，执行一次 `loginctl enable-linger $USER` |
+| macOS | LaunchAgent | 写到 `~/Library/LaunchAgents/<name>.plist`，登录后运行，日志在 `~/Library/Logs/<name>.log` |
 
 ## 从源码构建
 
-需要 Zig 0.17.1：
+需要 [Zig](https://ziglang.org/download/) 0.17.1：
 
 ```bash
-zig build -Doptimize=ReleaseSmall                          # 本机平台
-zig build -Dtarget=x86_64-linux -Doptimize=ReleaseSmall    # 交叉编译
 zig build test
+zig build -Doptimize=ReleaseSmall
 ```
 
-产物在 `zig-out/bin/`。打包客户端前复制到 `src-tauri/resources/mint/`，CI 会自动完成。
+交叉编译用 `-Dtarget=`。Linux 目标要带 `-gnu`，因为 mint 运行时通过 glibc 加载 libX11，例如 `-Dtarget=x86_64-linux-gnu`。

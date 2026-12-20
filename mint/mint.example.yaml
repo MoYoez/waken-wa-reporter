@@ -1,6 +1,28 @@
-# mint run config: copy to mint.yaml next to the executable and edit.
-name: waken-wa-reporter
-command: 'C:/Program Files/Waken-Wa-Reporter Client/waken-wa-Reporter.exe'
-args:
-  - --from-autostart
-restart_delay_ms: 3000
+# mint config: copy to mint.yaml next to the executable and fill in.
+
+# Service name used by install / uninstall / status.
+name: waken-wa-mint
+
+# Waken-Wa site and an API token from its admin panel.
+base_url: https://waken.example.com
+token: your-api-token
+
+# Device shown on the site. device_key identifies it; generate one with `mint key`.
+device: My-PC
+device_key: replace-with-mint-key-output
+device_type: desktop # desktop, tablet or mobile
+
+# foreground: report the foreground app (desktop session required).
+# static: report the fixed status below (servers without a desktop).
+mode: foreground
+
+# Sample every interval_seconds; resend an unchanged status every heartbeat_seconds.
+interval_seconds: 10
+heartbeat_seconds: 60
+
+# foreground only: also report window titles (Windows and Linux; macOS reports app names only).
+window_title: true
+
+# static only: the app name and detail line shown on the site.
+status_name: Home Server
+status_title: Online

@@ -1,113 +1,99 @@
-<div align="right">
-  <span>[<a href="./README_EN.md">English</a>]</span>
-  <span>[<a href="./README.md">简体中文</a>]</span>
-</div>
+<div align="center">
 
 # mint
 
-A small Zig watchdog that registers a program as a system service and keeps it running in the logged-in user's session.
+**A minimal Waken-Wa reporter that runs without the client**
 
-It does not need Rust or the client and can be installed on its own. It is set up for Waken-Wa Reporter, but it can keep any program running.
+English · [中文](./README.md)
 
-| Platform | Registered as | Program runs in |
-| --- | --- | --- |
-| Windows | System service (LocalSystem, auto start) | The logged-in user's session |
-| Linux | systemd user unit (`graphical-session.target`) | The user session |
-| macOS | launchd LaunchAgent | The user session |
+</div>
 
-- Failed exit: restarts after `restart_delay_ms`
-- Clean exit (for example quitting from the tray): stays stopped until the next login
-- On Windows, a program that is already running is adopted instead of started twice
+One executable and a `mint.yaml`. mint reports the app you are using to Waken-Wa, or a fixed status on servers without a desktop. It has no UI, does not need the Waken-Wa Reporter client, and can register itself as a service that starts with the system.
 
-## Install
+## Download
 
-### 1. Download
-
-Download the package for your platform from [Releases](https://github.com/MoYoez/waken-wa-reporter/releases):
+Get `mint-<version>-<target>` from [Releases](https://github.com/MoYoez/waken-wa-reporter/releases):
 
 | Platform | File |
 | --- | --- |
-| Windows x64 / ARM64 | `mint-<version>-x86_64-windows.zip` / `mint-<version>-aarch64-windows.zip` |
-| Linux x64 / ARM64 | `mint-<version>-x86_64-linux.tar.gz` / `mint-<version>-aarch64-linux.tar.gz` |
-| macOS Intel / Apple silicon | `mint-<version>-x86_64-macos.tar.gz` / `mint-<version>-aarch64-macos.tar.gz` |
+| Windows x64 / ARM64 | `x86_64-windows.zip` / `aarch64-windows.zip` |
+| Linux x64 / ARM64 (glibc) | `x86_64-linux-gnu.tar.gz` / `aarch64-linux-gnu.tar.gz` |
+| macOS Intel / Apple silicon | `x86_64-macos.tar.gz` / `aarch64-macos.tar.gz` |
 
-Each package contains only `mint` (`mint.exe` on Windows), `mint.example.yaml`, and the docs.
+Each package contains `mint` (`mint.exe` on Windows), `mint.example.yaml` and this README.
 
-### 2. Pick a permanent folder and write the config
+## Quick start
 
-Extract to a folder you will keep. The service remembers the paths of mint and `mint.yaml`; reinstall after moving them.
+1. Extract the package and copy `mint.example.yaml` to `mint.yaml` in the same folder.
+2. Run `mint key` and put the output in `device_key`.
+3. Create an API token in the Waken-Wa admin panel, then fill in `base_url`, `token` and `device`.
+4. Run `mint run`. Once the device shows up on the site, press `Ctrl+C`.
+5. Run `mint install` so mint starts with the system.
 
-Copy `mint.example.yaml` to `mint.yaml` in the same folder and point it at the program to keep running:
+## Configuration
 
-```yaml
-name: waken-wa-reporter
-command: 'C:/Program Files/Waken-Wa-Reporter Client/waken-wa-Reporter.exe'
-args:
-  - --from-autostart
-restart_delay_ms: 3000
-```
+`mint.yaml` uses top-level `key: value` lines; `#` starts a comment. Wrap a value in single quotes if it contains `#` or leading or trailing spaces.
 
-| Field | Meaning |
+| Key | Meaning |
 | --- | --- |
-| `name` | Service name: the Windows service, systemd unit, or launchd label |
-| `command` | Program to keep running, as an absolute path or relative to `mint.yaml` |
-| `args` | Launch arguments, optional |
-| `restart_delay_ms` | Milliseconds to wait before restarting after a failed exit |
+| `name` | Service name used by `install`, `uninstall` and `status` |
+| `base_url` | Site address, starting with `http://` or `https://` |
+| `token` | API token from the admin panel |
+| `device` | Device name shown on the site |
+| `device_key` | Device identifier from `mint key`; a new key means a new device |
+| `device_type` | `desktop`, `tablet` or `mobile` |
+| `mode` | `foreground` reports the foreground app, `static` a fixed status |
+| `interval_seconds` | Seconds between samples |
+| `heartbeat_seconds` | Seconds before an unchanged status is sent again; at least `interval_seconds` |
+| `window_title` | `foreground` only: also report window titles, `true` or `false` |
+| `status_name` | `static` only: text shown as the app name |
+| `status_title` | `static` only, optional: detail line shown below it |
 
-Only this flat format is supported: `key: value`, `- item` entries under `args`, and `#` comments. Use single quotes or forward slashes for Windows paths.
+Every key is required except `status_title` and the keys of the other mode. mint exits with an error when the config is invalid.
 
-### 3. Register the service
+## What mint reports
 
-**Windows** (PowerShell as administrator):
+**`foreground`** needs a logged-in desktop session:
 
-```powershell
-cd C:\Tools\mint
-.\mint.exe install
-.\mint.exe status
+- **Windows**: the foreground window's program (such as `Code.exe`) and window title. A few protected system processes cannot be read; mint skips the sample while one is in front.
+- **Linux**: X11 sessions and XWayland windows; needs `libX11.so.6` and `DISPLAY`. The program name comes from `/proc/<pid>/comm`, the title from `_NET_WM_NAME`. Native Wayland windows cannot be read.
+- **macOS**: the app that owns the frontmost window. Window titles need the Screen Recording permission, so mint reports app names only.
+
+**`static`** reports `status_name` and `status_title` from the config, for servers and NAS boxes.
+
+Rules:
+
+- mint samples every `interval_seconds`. A changed status is sent right away; an unchanged one again every `heartbeat_seconds`.
+- The request matches the client: `POST /api/activity` with `push_mode` set to `realtime`.
+- On `202` the device is waiting for approval in the admin panel, and mint keeps going.
+- `400`, `401`, `403` or `404` means the config is wrong (address or token), and mint exits with an error.
+- Network errors and other status codes are retried at the next sample.
+
+## Running as a service
+
+```text
+mint install    register and start the service
+mint uninstall  stop and remove the service
+mint status     print not-installed, running or stopped
+mint run        report from this terminal; Ctrl+C to quit
+mint key        print a new device_key
 ```
 
-**Linux** (as your user, no sudo; needs a systemd user session, which GNOME and KDE provide):
+All commands except `key` accept `--config <path>`; the default is `mint.yaml` next to the executable. The service stores absolute paths to mint and its config, so run `install` again after moving them.
+
+| System | Runs as | Notes |
+| --- | --- | --- |
+| Windows | System service | Run `install` from an administrator terminal. In `foreground` mode the service starts `mint run` in the logged-in user's session and restarts it 10 seconds after it exits. In `static` mode the service reports directly, from boot, without a login |
+| Linux | systemd user unit | Written to `~/.config/systemd/user/<name>.service`. `foreground` follows the graphical session; the desktop must import `DISPLAY` into the systemd user instance (GNOME and KDE do). `static` hangs off `default.target`; to run at boot without a login, run `loginctl enable-linger $USER` once |
+| macOS | LaunchAgent | Written to `~/Library/LaunchAgents/<name>.plist`. Runs after login; logs go to `~/Library/Logs/<name>.log` |
+
+## Building from source
+
+Requires [Zig](https://ziglang.org/download/) 0.17.1:
 
 ```bash
-cd ~/.local/opt/mint
-chmod +x mint
-./mint install
-./mint status
-```
-
-**macOS**:
-
-```bash
-cd ~/Applications/mint
-xattr -c mint   # needed when downloaded with a browser, clears the quarantine flag
-./mint install
-./mint status
-```
-
-`status` prints `running`, `stopped`, or `not-installed`. If the config is not next to mint, add `--config <path>`.
-
-### 4. Uninstall
-
-```bash
-mint uninstall
-```
-
-Windows needs administrator rights. Uninstalling removes the service but leaves a running program open.
-
-## With the client
-
-The client ships mint: turn it on under **Settings → General → Background service**, and the Windows installer offers it at the end of setup. If you enabled it there, do not install it again on its own with the same `name`.
-
-mint starts the full client in your login session, so [plugins](../docs/plugins.en.md) run as usual: the plugin folder, environment variables, and local programs (such as Discord) are the same as when you open the client yourself.
-
-## Build from source
-
-Requires Zig 0.17.1:
-
-```bash
-zig build -Doptimize=ReleaseSmall                          # native target
-zig build -Dtarget=x86_64-linux -Doptimize=ReleaseSmall    # cross-compile
 zig build test
+zig build -Doptimize=ReleaseSmall
 ```
 
-Output goes to `zig-out/bin/`. Copy it to `src-tauri/resources/mint/` before bundling the client; CI does this automatically.
+Cross-compile with `-Dtarget=`. Linux targets need `-gnu` because mint loads libX11 through glibc at runtime, for example `-Dtarget=x86_64-linux-gnu`.
