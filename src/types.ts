@@ -25,47 +25,14 @@ export interface ClientCapabilities {
   neteaseNativeSmtc: boolean;
   tray: boolean;
   platformSelfTest: boolean;
-  discordPresence: boolean;
+  plugins: boolean;
   autostart: boolean;
   qrImport: boolean;
   persistentNotification: boolean;
   updater: boolean;
 }
 
-export type AiAgentCharacter = "auto" | "whale" | "claude" | "gpt" | "gemini" | "kimi" | "qwen" | "grok" | "glm";
-export type AiAgentTokenGranularity = "rounded-k" | "exact" | "bucket";
-
-export interface AiAgentBridgeConfig {
-  enabled: boolean;
-  overrideForegroundWhenActive: boolean;
-  ownerLabel: string;
-  character: AiAgentCharacter;
-  tokenGranularity: AiAgentTokenGranularity;
-  activeWindowMinutes: number;
-  feastThresholdTokens: number;
-  whaleDataDir: string;
-  codexSessionsDir: string;
-  claudeProjectsDir: string;
-  enableMagpieProbe: boolean;
-  magpiePort: number;
-}
-
-export interface AiAgentStatusPreview {
-  enabled: boolean;
-  active: boolean;
-  character: string;
-  mood: string;
-  activeSources: string[];
-  todayTokens?: number | null;
-  todayTurns: number;
-  bowlsStacked: number;
-  magpieOnline: boolean;
-  processName: string;
-  processTitle: string;
-}
-
 export interface ClientConfig {
-  aiAgentBridge: AiAgentBridgeConfig;
   baseUrl: string;
   apiToken: string;
   generatedHashKey: string;
@@ -88,9 +55,6 @@ export interface ClientConfig {
   reportMediaGenre: boolean;
   neteaseMediaSource: NeteaseMediaSource;
   mediaPlaySourceRules: MediaPlaySourceRule[];
-  discordEnabled: boolean;
-  discordApplicationId: string;
-  discordSourceId: string;
   launchOnStartup: boolean;
   pluginsEnabled: boolean;
   androidReporterNotificationEnabled: boolean;
@@ -275,14 +239,6 @@ export interface RealtimeReporterSnapshot {
   lastPendingApprovalUrl?: string | null;
 }
 
-export interface DiscordPresenceSnapshot {
-  running: boolean;
-  connected: boolean;
-  lastSyncAt?: string | null;
-  lastError?: string | null;
-  currentSummary?: string | null;
-}
-
 export interface AndroidPermissionStatus {
   usageAccessGranted: boolean;
   notificationListenerGranted: boolean;
@@ -329,25 +285,57 @@ export interface MobileConnectivityState {
   checkedAt?: string | null;
 }
 
+/** A plain string, or one text per locale. */
+export type PluginText = string | Record<string, string>;
+
 export type PluginHook =
   | "provide"
   | "transform"
   | "metadata"
   | "before_action"
   | "action_middle"
-  | "after_action";
+  | "after_action"
+  | "on_message";
 
-export type PluginPermission = "network" | "filesystem" | "report_access" | "activity_control";
+export type PluginPermission =
+  | "network"
+  | "filesystem"
+  | "local_ipc"
+  | "ui_script"
+  | "report_access"
+  | "ui_style"
+  | "activity_control";
+
+export interface PluginSettingSpec {
+  key: string;
+  type: "text" | "number" | "toggle" | "select";
+  label: Record<string, string>;
+  help?: Record<string, string>;
+  default: unknown;
+  options?: { value: string; label: Record<string, string> }[];
+}
+
+export interface PluginPathMount {
+  /** As written in plugin.yaml. */
+  host: string;
+  /** Where it points on this machine; null when it is not mounted. */
+  expanded: string | null;
+  guest: string;
+}
 
 export interface PluginInfo {
   id: string;
-  name: string;
+  name: PluginText;
   version: string;
-  description: string;
+  description: PluginText | null;
   hooks: PluginHook[];
   permissions: PluginPermission[];
   allowedHosts: string[];
-  allowedPaths: string[];
+  allowedPaths: PluginPathMount[];
+  ipc: string[];
+  settings: PluginSettingSpec[];
+  values: Record<string, unknown>;
+  ui: { style?: string; script?: string } | null;
   enabled: boolean;
   /** Approved before, but the manifest now asks for different permissions. */
   permissionsChanged: boolean;

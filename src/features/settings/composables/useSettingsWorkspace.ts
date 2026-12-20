@@ -24,7 +24,6 @@ export function useSettingsWorkspace(
   const toast = useToast();
 
   const reporterSupported = computed(() => props.capabilities.realtimeReporter);
-  const discordSupported = computed(() => props.capabilities.discordPresence);
   const selfTestSupported = computed(() => props.capabilities.platformSelfTest);
   const autostartSupported = computed(() => props.capabilities.autostart);
   const isNativeNotice = computed(() => !props.capabilities.realtimeReporter);
@@ -74,7 +73,6 @@ export function useSettingsWorkspace(
     androidNotificationPermissionLoading,
     androidReporterNotificationPermissionGranted,
     autostartSupported,
-    discordSupported,
     handleRequestAndroidReporterNotificationPermission,
     handleRequestPermission,
     handleSelfTest,

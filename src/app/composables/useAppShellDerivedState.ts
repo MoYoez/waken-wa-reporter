@@ -16,7 +16,6 @@ interface UseAppShellDerivedStateOptions {
 
 export function useAppShellDerivedState(options: UseAppShellDerivedStateOptions) {
   const reporterSupported = computed(() => options.capabilities.value.realtimeReporter);
-  const discordSupported = computed(() => options.capabilities.value.discordPresence);
   const autostartSupported = computed(() => options.capabilities.value.autostart);
   const isNativeNotice = computed(() => !reporterSupported.value);
   const readiness = computed(() => {
@@ -27,9 +26,6 @@ export function useAppShellDerivedState(options: UseAppShellDerivedStateOptions)
     ];
     return required.every(Boolean);
   });
-  const discordReadiness = computed(
-    () => !!options.config.value.baseUrl.trim() && !!options.config.value.discordApplicationId.trim(),
-  );
   const shouldShowOnboarding = computed(
     () => options.hydrated.value && !options.onboardingDismissed.value && !readiness.value,
   );
@@ -42,8 +38,6 @@ export function useAppShellDerivedState(options: UseAppShellDerivedStateOptions)
 
   return {
     autostartSupported,
-    discordReadiness,
-    discordSupported,
     isNativeNotice,
     localeRestartRequired,
     readiness,

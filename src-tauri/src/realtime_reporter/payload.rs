@@ -131,14 +131,6 @@ pub(super) fn build_payload(
         media.clone()
     };
 
-    // Only include dc_source when Discord presence is enabled
-    if config.discord_enabled && !config.discord_source_id.trim().is_empty() {
-        metadata.insert(
-            "dc_source".into(),
-            Value::String(config.discord_source_id.trim().to_string()),
-        );
-    }
-
     if config.report_media {
         if let Some(media_map) = media.as_metadata_map(config.report_media_genre) {
             metadata.insert("media".into(), Value::Object(media_map));

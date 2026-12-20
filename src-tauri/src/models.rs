@@ -119,14 +119,6 @@ pub fn default_media_play_source_rule_action() -> String {
     "block".into()
 }
 
-pub fn default_discord_application_id() -> String {
-    String::new()
-}
-
-pub fn default_discord_source_id() -> String {
-    String::new()
-}
-
 pub fn default_android_reporter_notification_enabled() -> bool {
     false
 }
@@ -138,7 +130,8 @@ pub struct ClientCapabilities {
     pub netease_native_smtc: bool,
     pub tray: bool,
     pub platform_self_test: bool,
-    pub discord_presence: bool,
+    /// WASM plugins (desktop only).
+    pub plugins: bool,
     pub autostart: bool,
     pub qr_import: bool,
     pub persistent_notification: bool,
@@ -152,7 +145,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         netease_native_smtc: cfg!(all(windows, target_pointer_width = "64")),
         tray: true,
         platform_self_test: true,
-        discord_presence: true,
+        plugins: true,
         autostart: !cfg!(debug_assertions),
         qr_import: false,
         persistent_notification: false,
@@ -167,7 +160,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         netease_native_smtc: false,
         tray: false,
         platform_self_test: true,
-        discord_presence: false,
+        plugins: false,
         autostart: false,
         qr_import: true,
         persistent_notification: true,
@@ -182,7 +175,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         netease_native_smtc: false,
         tray: false,
         platform_self_test: false,
-        discord_presence: false,
+        plugins: false,
         autostart: false,
         qr_import: false,
         persistent_notification: false,
@@ -197,7 +190,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         netease_native_smtc: false,
         tray: false,
         platform_self_test: false,
-        discord_presence: false,
+        plugins: false,
         autostart: false,
         qr_import: false,
         persistent_notification: false,
@@ -251,103 +244,9 @@ where
     })
 }
 
-fn default_ai_agent_override_foreground() -> bool {
-    true
-}
-
-fn default_ai_agent_character() -> String {
-    "auto".into()
-}
-
-fn default_ai_agent_token_granularity() -> String {
-    "rounded-k".into()
-}
-
-fn default_ai_agent_active_window_minutes() -> u32 {
-    10
-}
-
-fn default_ai_agent_feast_threshold_tokens() -> u64 {
-    500_000
-}
-
-fn default_ai_agent_enable_magpie_probe() -> bool {
-    true
-}
-
-fn default_ai_agent_magpie_port() -> u16 {
-    3425
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiAgentBridgeConfig {
-    #[serde(default)]
-    pub enabled: bool,
-    #[serde(default = "default_ai_agent_override_foreground")]
-    pub override_foreground_when_active: bool,
-    #[serde(default)]
-    pub owner_label: String,
-    #[serde(default = "default_ai_agent_character")]
-    pub character: String,
-    #[serde(default = "default_ai_agent_token_granularity")]
-    pub token_granularity: String,
-    #[serde(default = "default_ai_agent_active_window_minutes")]
-    pub active_window_minutes: u32,
-    #[serde(default = "default_ai_agent_feast_threshold_tokens")]
-    pub feast_threshold_tokens: u64,
-    #[serde(default)]
-    pub whale_data_dir: String,
-    #[serde(default)]
-    pub codex_sessions_dir: String,
-    #[serde(default)]
-    pub claude_projects_dir: String,
-    #[serde(default = "default_ai_agent_enable_magpie_probe")]
-    pub enable_magpie_probe: bool,
-    #[serde(default = "default_ai_agent_magpie_port")]
-    pub magpie_port: u16,
-}
-
-impl Default for AiAgentBridgeConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            override_foreground_when_active: default_ai_agent_override_foreground(),
-            owner_label: String::new(),
-            character: default_ai_agent_character(),
-            token_granularity: default_ai_agent_token_granularity(),
-            active_window_minutes: default_ai_agent_active_window_minutes(),
-            feast_threshold_tokens: default_ai_agent_feast_threshold_tokens(),
-            whale_data_dir: String::new(),
-            codex_sessions_dir: String::new(),
-            claude_projects_dir: String::new(),
-            enable_magpie_probe: default_ai_agent_enable_magpie_probe(),
-            magpie_port: default_ai_agent_magpie_port(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct AiAgentStatusPreview {
-    pub enabled: bool,
-    pub active: bool,
-    pub character: String,
-    pub mood: String,
-    pub active_sources: Vec<String>,
-    pub today_tokens: Option<u64>,
-    pub today_turns: u64,
-    pub bowls_stacked: u8,
-    pub magpie_online: bool,
-    pub process_name: String,
-    pub process_title: String,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientConfig {
-    #[serde(default)]
-    pub ai_agent_bridge: AiAgentBridgeConfig,
     #[serde(default)]
     pub base_url: String,
     #[serde(default)]
@@ -399,12 +298,6 @@ pub struct ClientConfig {
     #[serde(default)]
     pub media_play_source_blocklist: Vec<String>,
     #[serde(default)]
-    pub discord_enabled: bool,
-    #[serde(default = "default_discord_application_id")]
-    pub discord_application_id: String,
-    #[serde(default = "default_discord_source_id")]
-    pub discord_source_id: String,
-    #[serde(default)]
     pub launch_on_startup: bool,
     /// Master switch for WASM plugins; off until the user turns it on in Settings.
     #[serde(default)]
@@ -416,7 +309,6 @@ pub struct ClientConfig {
 impl Default for ClientConfig {
     fn default() -> Self {
         Self {
-            ai_agent_bridge: AiAgentBridgeConfig::default(),
             base_url: String::new(),
             api_token: String::new(),
             generated_hash_key: String::new(),
@@ -440,9 +332,6 @@ impl Default for ClientConfig {
             netease_media_source: NeteaseMediaSource::System,
             media_play_source_rules: Vec::new(),
             media_play_source_blocklist: Vec::new(),
-            discord_enabled: false,
-            discord_application_id: default_discord_application_id(),
-            discord_source_id: default_discord_source_id(),
             launch_on_startup: false,
             plugins_enabled: false,
             android_reporter_notification_enabled: default_android_reporter_notification_enabled(),
@@ -645,21 +534,6 @@ pub struct RealtimeReporterSnapshot {
     pub last_pending_approval_message: Option<String>,
     #[serde(default)]
     pub last_pending_approval_url: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct DiscordPresenceSnapshot {
-    #[serde(default)]
-    pub running: bool,
-    #[serde(default)]
-    pub connected: bool,
-    #[serde(default)]
-    pub last_sync_at: Option<String>,
-    #[serde(default)]
-    pub last_error: Option<String>,
-    #[serde(default)]
-    pub current_summary: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

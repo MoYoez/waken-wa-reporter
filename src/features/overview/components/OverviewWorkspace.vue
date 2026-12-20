@@ -6,6 +6,8 @@ import Message from "primevue/message";
 import { Headphones, Pause, Play, RefreshCw } from "@lucide/vue";
 
 import ReporterLogList from "@/features/realtime/components/ReporterLogList.vue";
+import PluginSlot from "@/plugins/PluginSlot.vue";
+import { formatActivity } from "@/plugins/runtime";
 import { formatCompactDateTime } from "@/lib/dateTime";
 import type {
   ActivityMedia,
@@ -41,12 +43,6 @@ const none = computed(() => t("overview.none"));
 const siteLabel = computed(() => props.config.baseUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "") || none.value);
 
 const activity = computed(() => props.reporterSnapshot.currentActivity);
-const nowTitle = computed(() => {
-  if (!props.reporterSnapshot.running) return t("overview.now.paused");
-  if (activity.value?.screenLocked === true) return t("overview.now.screenLocked");
-  if (activity.value?.screenInteractive === false) return t("overview.now.screenInactive");
-  return activity.value?.processName || t("overview.now.idle");
-});
 const nowMedia = computed(() => {
   const metadata = activity.value?.metadata;
   const media = metadata?.media as ActivityMedia | undefined;
@@ -54,6 +50,30 @@ const nowMedia = computed(() => {
   const artist = media.singer || media.artist;
   const source = String(metadata?.play_source_name ?? metadata?.play_source ?? "").trim();
   return [artist ? `${media.title} - ${artist}` : media.title, source].filter(Boolean).join(" / ");
+});
+
+/** The current activity as plugins render it (`formatActivity` extension point). */
+const nowView = computed(() => {
+  const view = {
+    title: activity.value?.processName || t("overview.now.idle"),
+    subtitle: activity.value?.processTitle ?? "",
+  };
+  if (!activity.value) return view;
+  return formatActivity(
+    {
+      processName: activity.value.processName ?? "",
+      processTitle: activity.value.processTitle ?? "",
+      media: nowMedia.value,
+      metadata: activity.value.metadata ?? {},
+    },
+    view,
+  );
+});
+const nowTitle = computed(() => {
+  if (!props.reporterSnapshot.running) return t("overview.now.paused");
+  if (activity.value?.screenLocked === true) return t("overview.now.screenLocked");
+  if (activity.value?.screenInteractive === false) return t("overview.now.screenInactive");
+  return nowView.value.title;
 });
 
 const performanceLabel = computed(() => {
@@ -128,9 +148,11 @@ const connectivity = computed(() => {
 
     <section v-if="reporterSupported" class="now">
       <strong>{{ nowTitle }}</strong>
-      <span v-if="reporterSnapshot.running && activity?.processTitle">{{ activity.processTitle }}</span>
+      <span v-if="reporterSnapshot.running && nowView.subtitle">{{ nowView.subtitle }}</span>
       <span v-if="reporterSnapshot.running && nowMedia" class="now-media"><Headphones :size="15" />{{ nowMedia }}</span>
     </section>
+
+    <PluginSlot name="overview" />
 
     <section class="stat-grid">
       <div class="stat">

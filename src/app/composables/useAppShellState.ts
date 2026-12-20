@@ -4,7 +4,6 @@ import { normalizeLocale, type SupportedLocale } from "@/i18n";
 import { defaultClientConfig } from "@/lib/persistence";
 import type {
   ClientCapabilities,
-  DiscordPresenceSnapshot,
   ExistingReporterConfig,
   MobileConnectivityState,
   RealtimeReporterSnapshot,
@@ -17,7 +16,7 @@ function createDefaultCapabilities(): ClientCapabilities {
     neteaseNativeSmtc: false,
     tray: true,
     platformSelfTest: true,
-    discordPresence: true,
+    plugins: true,
     autostart: true,
     qrImport: false,
     persistentNotification: false,
@@ -39,13 +38,11 @@ export function useAppShellState(locale: string, pendingSummary: string) {
   const onboardingDismissed = ref(false);
   const reporterConfigPromptHandled = ref(false);
   const reporterBusy = ref(false);
-  const discordBusy = ref(false);
   const importingReporterConfig = ref(false);
   const existingReporterConfig = ref<ExistingReporterConfig | null>(null);
   const verifiedGeneratedHashKey = ref("");
   const mobileConnectivity = ref<MobileConnectivityState>(createInitialMobileConnectivity(pendingSummary));
   const reporterSnapshot = ref<RealtimeReporterSnapshot>(createInitialReporterSnapshot());
-  const discordPresenceSnapshot = ref<DiscordPresenceSnapshot>(createInitialDiscordPresenceSnapshot());
   const pendingApprovalDialogVisible = ref(false);
   const lastPendingApprovalSeen = ref("");
   const lastMobileConnectivitySignature = ref("");
@@ -57,8 +54,6 @@ export function useAppShellState(locale: string, pendingSummary: string) {
     capabilities,
     config,
     currentLocale,
-    discordBusy,
-    discordPresenceSnapshot,
     existingReporterConfig,
     hydrated,
     importingReporterConfig,
@@ -101,15 +96,5 @@ function createInitialReporterSnapshot(): RealtimeReporterSnapshot {
     lastError: null,
     lastPendingApprovalMessage: null,
     lastPendingApprovalUrl: null,
-  };
-}
-
-function createInitialDiscordPresenceSnapshot(): DiscordPresenceSnapshot {
-  return {
-    running: false,
-    connected: false,
-    lastSyncAt: null,
-    lastError: null,
-    currentSummary: null,
   };
 }

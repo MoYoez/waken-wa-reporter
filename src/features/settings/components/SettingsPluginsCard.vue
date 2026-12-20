@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
+import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
+import Select from "primevue/select";
 import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { Download, FileUp, FolderOpen, ShieldAlert } from "@lucide/vue";
+import { ChevronRight, Download, FileUp, FolderOpen, ShieldAlert } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
 import HelpTip from "@/app/components/HelpTip.vue";
@@ -17,9 +19,12 @@ import {
   listPlugins,
   openPluginsDir,
   setPluginEnabled,
+  setPluginSettings,
   uninstallPlugin,
 } from "@/lib/api";
-import type { ApiResult, PluginInfo, PluginPermission } from "@/types";
+import PluginSlot from "@/plugins/PluginSlot.vue";
+import { localize, registry } from "@/plugins/runtime";
+import type { ApiResult, PluginInfo, PluginPermission, PluginSettingSpec } from "@/types";
 
 defineProps<{
   enabled: boolean;
@@ -30,8 +35,14 @@ const emit = defineEmits<{
 }>();
 
 const PLUGINS_CHANGED_EVENT = "plugins-changed";
-/** Permissions that can move data off the device or touch files. */
-const SENSITIVE_PERMISSIONS: PluginPermission[] = ["network", "filesystem", "report_access"];
+/** Permissions that can move data off the device, touch files, or control the client. */
+const SENSITIVE_PERMISSIONS: PluginPermission[] = [
+  "network",
+  "filesystem",
+  "local_ipc",
+  "ui_script",
+  "report_access",
+];
 
 interface Review {
   info: PluginInfo;
@@ -43,6 +54,8 @@ const { t } = useI18n();
 const toast = useToast();
 
 const plugins = ref<PluginInfo[]>([]);
+/** Values being edited in each plugin's settings form, keyed by plugin id. */
+const drafts = reactive<Record<string, Record<string, unknown>>>({});
 const busy = ref(false);
 const url = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -51,6 +64,21 @@ let unlisten: UnlistenFn | null = null;
 
 function isSensitive(permission: PluginPermission) {
   return SENSITIVE_PERMISSIONS.includes(permission);
+}
+
+function permissionLabels(plugin: PluginInfo) {
+  return plugin.permissions
+    .map((permission) => t(`settings.plugins.permissions.${permission}.label`))
+    .join(t("settings.plugins.listSeparator"));
+}
+
+function optionsOf(spec: PluginSettingSpec) {
+  return (spec.options ?? []).map((option) => ({ value: option.value, label: localize(option.label) }));
+}
+
+function show(list: PluginInfo[]) {
+  plugins.value = list;
+  for (const plugin of list) drafts[plugin.id] = { ...plugin.values };
 }
 
 function fail(result: ApiResult<unknown>) {
@@ -65,7 +93,7 @@ function fail(result: ApiResult<unknown>) {
 async function refresh() {
   const result = await listPlugins();
   if (result.success && result.data) {
-    plugins.value = result.data;
+    show(result.data);
   } else {
     fail(result);
   }
@@ -76,11 +104,16 @@ async function run(action: () => Promise<ApiResult<PluginInfo[]>>) {
   const result = await action();
   busy.value = false;
   if (result.success && result.data) {
-    plugins.value = result.data;
+    show(result.data);
     return true;
   }
   fail(result);
   return false;
+}
+
+function saveSetting(plugin: PluginInfo, key: string, value: unknown) {
+  const values = { ...drafts[plugin.id], [key]: value };
+  void run(() => setPluginSettings(plugin.id, values));
 }
 
 // Every install goes through the review dialog, so the user sees the
@@ -159,38 +192,95 @@ onBeforeUnmount(() => unlisten?.());
   </div>
 
   <div v-if="enabled" class="setting-children">
-    <div v-for="plugin in plugins" :key="plugin.id" class="setting-row">
-      <div class="setting-copy">
-        <div class="setting-name">
-          <label :for="`plugin-${plugin.id}`">{{ plugin.name }}</label>
-          <small v-if="plugin.version" class="plugin-version">{{ plugin.version }}</small>
-          <HelpTip v-if="plugin.description" :text="plugin.description" />
+    <template v-for="plugin in plugins" :key="plugin.id">
+      <div class="setting-row">
+        <div class="setting-copy">
+          <div class="setting-name">
+            <label :for="`plugin-${plugin.id}`">{{ localize(plugin.name) }}</label>
+            <small v-if="plugin.version" class="plugin-version">{{ plugin.version }}</small>
+            <HelpTip v-if="plugin.description" :text="localize(plugin.description)" />
+          </div>
+          <small v-if="plugin.permissions.length">{{ permissionLabels(plugin) }}</small>
+          <small v-if="plugin.permissionsChanged" class="field-help-error">
+            {{ t("settings.plugins.permissionsChanged") }}
+          </small>
+          <small v-if="plugin.error" class="field-help-error">{{ plugin.error }}</small>
+          <small v-if="registry.errors[plugin.id]" class="field-help-error">{{ registry.errors[plugin.id] }}</small>
         </div>
-        <small v-if="plugin.permissions.length">
-          {{ plugin.permissions.map((permission) => t(`settings.plugins.permissions.${permission}.label`)).join(t("settings.plugins.listSeparator")) }}
-        </small>
-        <small v-if="plugin.permissionsChanged" class="field-help-error">
-          {{ t("settings.plugins.permissionsChanged") }}
-        </small>
-        <small v-if="plugin.error" class="field-help-error">{{ plugin.error }}</small>
+        <div class="plugin-actions">
+          <Button
+            :label="t('settings.plugins.uninstall')"
+            severity="secondary"
+            text
+            size="small"
+            :disabled="busy"
+            @click="run(() => uninstallPlugin(plugin.id))"
+          />
+          <!-- Stays on while its review is open, and flips back if the review is cancelled. -->
+          <ToggleSwitch
+            :model-value="plugin.enabled || review?.info.id === plugin.id"
+            :input-id="`plugin-${plugin.id}`"
+            :disabled="busy || !plugin.version"
+            @update:model-value="toggle(plugin, Boolean($event))"
+          />
+        </div>
       </div>
-      <div class="plugin-actions">
-        <Button
-          :label="t('settings.plugins.uninstall')"
-          severity="secondary"
-          text
-          size="small"
-          :disabled="busy"
-          @click="run(() => uninstallPlugin(plugin.id))"
-        />
-        <ToggleSwitch
-          :model-value="plugin.enabled"
-          :input-id="`plugin-${plugin.id}`"
-          :disabled="busy || !plugin.version"
-          @update:model-value="toggle(plugin, Boolean($event))"
-        />
-      </div>
-    </div>
+
+      <details v-if="plugin.enabled && (plugin.settings.length || plugin.ui?.script)" class="disclosure plugin-settings">
+        <summary>
+          <ChevronRight :size="14" class="disclosure-icon" />{{ t("settings.plugins.settings") }}
+        </summary>
+        <div class="disclosure-body setting-list">
+          <div
+            v-for="spec in plugin.settings"
+            :key="spec.key"
+            class="setting-row"
+            :class="{ 'setting-row--field': spec.type === 'text' || spec.type === 'select' }"
+          >
+            <div class="setting-copy">
+              <div class="setting-name">
+                <label :for="`plugin-${plugin.id}-${spec.key}`">{{ localize(spec.label) }}</label>
+                <HelpTip v-if="spec.help" :text="localize(spec.help)" />
+              </div>
+            </div>
+            <ToggleSwitch
+              v-if="spec.type === 'toggle'"
+              :model-value="Boolean(drafts[plugin.id][spec.key])"
+              :input-id="`plugin-${plugin.id}-${spec.key}`"
+              :disabled="busy"
+              @update:model-value="saveSetting(plugin, spec.key, Boolean($event))"
+            />
+            <Select
+              v-else-if="spec.type === 'select'"
+              :model-value="drafts[plugin.id][spec.key]"
+              :options="optionsOf(spec)"
+              option-label="label"
+              option-value="value"
+              :input-id="`plugin-${plugin.id}-${spec.key}`"
+              :disabled="busy"
+              @update:model-value="saveSetting(plugin, spec.key, $event)"
+            />
+            <InputNumber
+              v-else-if="spec.type === 'number'"
+              v-model="drafts[plugin.id][spec.key] as number"
+              class="setting-number"
+              :use-grouping="false"
+              :input-id="`plugin-${plugin.id}-${spec.key}`"
+              :disabled="busy"
+              @blur="saveSetting(plugin, spec.key, drafts[plugin.id][spec.key])"
+            />
+            <InputText
+              v-else
+              v-model="drafts[plugin.id][spec.key] as string"
+              :id="`plugin-${plugin.id}-${spec.key}`"
+              :disabled="busy"
+              @change="saveSetting(plugin, spec.key, drafts[plugin.id][spec.key])"
+            />
+          </div>
+          <PluginSlot name="plugin-settings" :plugin-id="plugin.id" />
+        </div>
+      </details>
+    </template>
 
     <div class="setting-row setting-row--field">
       <div class="setting-copy">
@@ -245,10 +335,10 @@ onBeforeUnmount(() => unlisten?.());
   >
     <template v-if="review">
       <p class="plugin-review-name">
-        <b>{{ review.info.name }}</b>
+        <b>{{ localize(review.info.name) }}</b>
         <small>{{ review.info.version }}</small>
       </p>
-      <p v-if="review.info.description" class="plugin-review-description">{{ review.info.description }}</p>
+      <p v-if="review.info.description" class="plugin-review-description">{{ localize(review.info.description) }}</p>
       <p class="plugin-review-warning">
         <ShieldAlert :size="16" />
         <span>{{ review.info.permissions.length ? t("settings.plugins.reviewWarning") : t("settings.plugins.noPermissions") }}</span>
@@ -262,7 +352,12 @@ onBeforeUnmount(() => unlisten?.());
           <b>{{ t(`settings.plugins.permissions.${permission}.label`) }}</b>
           <span>{{ t(`settings.plugins.permissions.${permission}.detail`) }}</span>
           <code v-if="permission === 'network'">{{ review.info.allowedHosts.join(", ") }}</code>
-          <code v-if="permission === 'filesystem'">{{ review.info.allowedPaths.join(", ") }}</code>
+          <template v-if="permission === 'filesystem'">
+            <code v-for="mount in review.info.allowedPaths" :key="mount.host">
+              {{ mount.host }} → {{ mount.expanded ?? t("settings.plugins.notMounted") }}
+            </code>
+          </template>
+          <code v-if="permission === 'local_ipc'">{{ review.info.ipc.join(", ") }}</code>
         </li>
       </ul>
     </template>

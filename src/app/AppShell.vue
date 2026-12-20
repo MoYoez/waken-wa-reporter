@@ -12,6 +12,7 @@ import InspirationWorkspace from "@/features/inspiration/components/InspirationW
 import OverviewWorkspace from "@/features/overview/components/OverviewWorkspace.vue";
 import RealtimeWorkspace from "@/features/realtime/components/RealtimeWorkspace.vue";
 import SettingsWorkspace from "@/features/settings/components/SettingsWorkspace.vue";
+import { usePluginRuntime } from "@/plugins/runtime";
 
 const {
   activeSection,
@@ -23,7 +24,6 @@ const {
   completeOnboardingSetup,
   config,
   currentLocale,
-  discordPresenceSnapshot,
   existingReporterConfig,
   handlePendingApproval,
   handlePresetSaved,
@@ -59,7 +59,11 @@ const {
   useExistingReporterConfig,
   verifiedGeneratedHashKey,
   visibleSections,
+  persistedConfig,
 } = useAppShell();
+
+// Plugin UI follows the saved switch, like the plugin hooks in the backend.
+usePluginRuntime(() => persistedConfig.value.pluginsEnabled);
 </script>
 
 <template>
@@ -137,7 +141,6 @@ const {
           v-else-if="activeSection === 'settings'"
           :model-value="config"
           :capabilities="capabilities"
-          :discord-presence-snapshot="discordPresenceSnapshot"
           :verified-generated-hash-key="verifiedGeneratedHashKey"
           :locale="currentLocale"
           :locale-restart-required="localeRestartRequired"

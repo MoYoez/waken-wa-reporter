@@ -17,7 +17,6 @@ use std::{
 use serde_json::{json, Value};
 
 use crate::{
-    ai_agent_bridge::{collect_ai_agent_overlay, AiAgentOverlay},
     backend_locale::BackendLocale,
     models::{
         ActivityPayload, ApiResult, ClientConfig, NeteaseMediaSource, RealtimeReporterSnapshot,
@@ -343,8 +342,6 @@ fn run_reporter_loop(
     let mut last_media_error: Option<String> = None;
     let mut cached_media = MediaInfo::default();
     let mut last_media_poll_at: Option<SystemTime> = None;
-    let mut cached_ai_overlay: Option<AiAgentOverlay> = None;
-    let mut last_ai_poll_at: Option<SystemTime> = None;
 
     let foreground_wakeup = if config.report_foreground_app || config.report_window_title {
         crate::platform::subscribe_foreground_changes()
@@ -436,29 +433,7 @@ fn run_reporter_loop(
                     MediaInfo::default()
                 };
 
-                let ai_overlay = if config.ai_agent_bridge.enabled
-                    && snapshot.screen_locked != Some(true)
-                    && snapshot.screen_interactive != Some(false)
-                {
-                    let now = SystemTime::now();
-                    if last_ai_poll_at
-                        .and_then(|last| now.duration_since(last).ok())
-                        .is_none_or(|elapsed| elapsed >= poll_interval.max(MIN_MEDIA_POLL_INTERVAL))
-                    {
-                        last_ai_poll_at = Some(now);
-                        cached_ai_overlay = Some(collect_ai_agent_overlay(&config, locale));
-                    }
-                    cached_ai_overlay.as_ref()
-                } else {
-                    None
-                };
                 let mut effective_snapshot = snapshot;
-                if let Some(overlay) = ai_overlay.filter(|overlay| {
-                    overlay.preview.active && config.ai_agent_bridge.override_foreground_when_active
-                }) {
-                    effective_snapshot.process_name = overlay.preview.process_name.clone();
-                    effective_snapshot.process_title = overlay.preview.process_title.clone();
-                }
                 #[cfg(desktop)]
                 let (plugin_skip, plugin_metadata) = if config.plugins_enabled {
                     // A failing plugin is recorded and shown in Settings; skip this sample.
@@ -469,9 +444,8 @@ fn run_reporter_loop(
                 };
                 #[cfg(not(desktop))]
                 let (plugin_skip, plugin_metadata) = (false, serde_json::Map::new());
-                let ai_signature = ai_overlay.map_or("", |overlay| overlay.signature.as_str());
                 let signature = format!(
-                    "{}\u{1e}{}\u{1e}{}\u{1e}{:?}\u{1e}{:?}\u{1e}{}\u{1e}{}",
+                    "{}\u{1e}{}\u{1e}{}\u{1e}{:?}\u{1e}{:?}\u{1e}{}",
                     effective_snapshot.process_name,
                     effective_snapshot.process_title,
                     media.signature_for_reporting(
@@ -480,7 +454,6 @@ fn run_reporter_loop(
                     ),
                     effective_snapshot.screen_locked,
                     effective_snapshot.screen_interactive,
-                    ai_signature,
                     Value::Object(plugin_metadata.clone()),
                 );
                 let same_as_last = last_signature
@@ -513,9 +486,6 @@ fn run_reporter_loop(
                         cached_media.source_icon_url = payload_media.source_icon_url.clone();
                     }
                     let mut effective_metadata = metadata.clone();
-                    if let Some(overlay) = ai_overlay.filter(|overlay| overlay.preview.active) {
-                        effective_metadata.insert("aiAgent".into(), overlay.metadata_value.clone());
-                    }
                     effective_metadata.extend(plugin_metadata);
                     let payload = build_payload(
                         &config,

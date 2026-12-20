@@ -1,8 +1,8 @@
 //! WASM plugins (Extism) that extend the reporter.
 //!
 //! Each plugin lives in `<app data>/plugins/<id>/` with a `plugin.yaml`
-//! manifest and its `.wasm` entry. The directory is watched: adding,
-//! replacing, or removing files reloads every plugin without a restart.
+//! manifest, its `.wasm` entry, and optional UI files. The directory is
+//! watched: adding, replacing, or removing files reloads every plugin.
 //!
 //! A plugin only runs after the user approves its permissions in Settings.
 //! The approval is stored next to the plugin; when a reload brings different
@@ -11,6 +11,7 @@
 //! Hooks are functions the plugin exports, JSON in and JSON out:
 //! - sample hooks run on every sampling tick: `provide`, `transform`, `metadata`
 //! - action hooks run around each action: `before_action`, `action_middle`, `after_action`
+//! - `on_message` answers requests from the plugin's UI script (IPC Bridge)
 //!
 //! `docs/plugins.md` documents every payload.
 
@@ -29,13 +30,22 @@ use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::platform::ForegroundSnapshot;
+use crate::plugin_bridge;
 
 const MANIFEST_FILE: &str = "plugin.yaml";
 const WASM_FILE: &str = "plugin.wasm";
 /// Written when the user approves a plugin; holds the approved permissions.
 const APPROVAL_FILE: &str = "approval.json";
+/// Values the user entered in the plugin's settings form.
+const SETTINGS_FILE: &str = "settings.json";
 const STAGING_PREFIX: &str = ".staging-";
 const CHANGED_EVENT: &str = "plugins-changed";
+/// Config key the host adds so plugins can localize their output.
+const LOCALE_CONFIG_KEY: &str = "waken.locale";
+/// Config key with the local UTC offset; WASI has no time zone database.
+const UTC_OFFSET_CONFIG_KEY: &str = "waken.utc_offset_minutes";
+/// Config key with the client's process ID, which some local RPC protocols require.
+const PID_CONFIG_KEY: &str = "waken.pid";
 const CALL_TIMEOUT: Duration = Duration::from_secs(2);
 /// 16 MiB of linear memory (64 KiB pages).
 const MEMORY_MAX_PAGES: u32 = 256;
@@ -51,16 +61,18 @@ pub enum Hook {
     BeforeAction,
     ActionMiddle,
     AfterAction,
+    OnMessage,
 }
 
 impl Hook {
-    const ALL: [Hook; 6] = [
+    const ALL: [Hook; 7] = [
         Hook::Provide,
         Hook::Transform,
         Hook::Metadata,
         Hook::BeforeAction,
         Hook::ActionMiddle,
         Hook::AfterAction,
+        Hook::OnMessage,
     ];
 
     /// Name of the function the plugin exports for this hook.
@@ -72,6 +84,7 @@ impl Hook {
             Hook::BeforeAction => "before_action",
             Hook::ActionMiddle => "action_middle",
             Hook::AfterAction => "after_action",
+            Hook::OnMessage => "on_message",
         }
     }
 }
@@ -97,14 +110,22 @@ impl Action {
     }
 }
 
+/// A plain string, or one text per locale (`zh-CN: …`, `en-US: …`).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Text {
+    Plain(String),
+    Localized(BTreeMap<String, String>),
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PluginManifest {
     pub id: String,
-    pub name: String,
+    pub name: Text,
     pub version: String,
-    #[serde(default)]
-    pub description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<Text>,
     pub entry: String,
     pub hooks: Vec<Hook>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -112,10 +133,62 @@ pub struct PluginManifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_hosts: Vec<String>,
     /// Host directory -> path seen by the plugin. Grants file access.
+    /// Host directories accept `{setting:key}`, `${VAR:-fallback}`, and `~`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub allowed_paths: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub config: BTreeMap<String, String>,
+    /// Settings shown as a form in the client; values reach the plugin as config.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<SettingSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui: Option<UiSpec>,
+    /// Local endpoints the plugin may open through the IPC Bridge, e.g. `discord-ipc-*`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ipc: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingKind {
+    Text,
+    Number,
+    Toggle,
+    Select,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettingSpec {
+    pub key: String,
+    #[serde(rename = "type")]
+    pub kind: SettingKind,
+    /// Display name per locale, e.g. `zh-CN: …` and `en-US: …`.
+    pub label: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub help: BTreeMap<String, String>,
+    pub default: Value,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SettingOption>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettingOption {
+    pub value: String,
+    pub label: BTreeMap<String, String>,
+}
+
+/// UI files, relative to the plugin folder.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct UiSpec {
+    /// Stylesheet added to the client after its own styles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    /// ES module run inside the client; its default export receives the plugin API.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
 }
 
 /// Sensitive capabilities derived from a manifest, shown before install and enable.
@@ -126,8 +199,14 @@ pub enum Permission {
     Network,
     /// Can read and write `allowed_paths`.
     Filesystem,
+    /// Can talk to local programs through the `ipc` endpoints.
+    LocalIpc,
+    /// Runs a script inside the client with full access to it.
+    UiScript,
     /// Receives every action and its result (`after_action`), e.g. to forward it as a webhook.
     ReportAccess,
+    /// Restyles the client.
+    UiStyle,
     /// Can rewrite, replace, block, or take over what the client reports and publishes.
     ActivityControl,
 }
@@ -141,14 +220,42 @@ impl PluginManifest {
         if !self.allowed_paths.is_empty() {
             permissions.push(Permission::Filesystem);
         }
+        if !self.ipc.is_empty() {
+            permissions.push(Permission::LocalIpc);
+        }
+        if self.ui.as_ref().is_some_and(|ui| ui.script.is_some()) {
+            permissions.push(Permission::UiScript);
+        }
         if self.hooks.contains(&Hook::AfterAction) {
             permissions.push(Permission::ReportAccess);
         }
-        if self.hooks.iter().any(|hook| *hook != Hook::AfterAction) {
+        if self.ui.as_ref().is_some_and(|ui| ui.style.is_some()) {
+            permissions.push(Permission::UiStyle);
+        }
+        if self.hooks.iter().any(|hook| {
+            matches!(
+                hook,
+                Hook::Provide
+                    | Hook::Transform
+                    | Hook::Metadata
+                    | Hook::BeforeAction
+                    | Hook::ActionMiddle
+            )
+        }) {
             permissions.push(Permission::ActivityControl);
         }
         permissions
     }
+}
+
+/// An `allowed_paths` entry as written, where it points on this machine, and
+/// the path the plugin sees.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PathMount {
+    pub host: String,
+    pub expanded: Option<String>,
+    pub guest: String,
 }
 
 /// What the user approved. A plugin runs only while this matches its manifest.
@@ -157,6 +264,7 @@ struct Approval {
     permissions: Vec<Permission>,
     allowed_hosts: Vec<String>,
     allowed_paths: BTreeMap<String, String>,
+    ipc: Vec<String>,
 }
 
 impl Approval {
@@ -165,6 +273,7 @@ impl Approval {
             permissions: manifest.permissions(),
             allowed_hosts: manifest.allowed_hosts.clone(),
             allowed_paths: manifest.allowed_paths.clone(),
+            ipc: manifest.ipc.clone(),
         }
     }
 }
@@ -173,13 +282,17 @@ impl Approval {
 #[serde(rename_all = "camelCase")]
 pub struct PluginInfo {
     pub id: String,
-    pub name: String,
+    pub name: Text,
     pub version: String,
-    pub description: String,
+    pub description: Option<Text>,
     pub hooks: Vec<Hook>,
     pub permissions: Vec<Permission>,
     pub allowed_hosts: Vec<String>,
-    pub allowed_paths: Vec<String>,
+    pub allowed_paths: Vec<PathMount>,
+    pub ipc: Vec<String>,
+    pub settings: Vec<SettingSpec>,
+    pub values: Map<String, Value>,
+    pub ui: Option<UiSpec>,
     pub enabled: bool,
     /// Approved before, but the manifest now asks for different permissions.
     pub permissions_changed: bool,
@@ -188,6 +301,7 @@ pub struct PluginInfo {
 
 fn info(
     manifest: &PluginManifest,
+    values: Map<String, Value>,
     enabled: bool,
     permissions_changed: bool,
     error: Option<String>,
@@ -200,7 +314,19 @@ fn info(
         hooks: manifest.hooks.clone(),
         permissions: manifest.permissions(),
         allowed_hosts: manifest.allowed_hosts.clone(),
-        allowed_paths: manifest.allowed_paths.keys().cloned().collect(),
+        allowed_paths: manifest
+            .allowed_paths
+            .iter()
+            .map(|(host, guest)| PathMount {
+                host: host.clone(),
+                expanded: expand_path(host, &values),
+                guest: guest.clone(),
+            })
+            .collect(),
+        ipc: manifest.ipc.clone(),
+        settings: manifest.settings.clone(),
+        values,
+        ui: manifest.ui.clone(),
         enabled,
         permissions_changed,
         error,
@@ -209,6 +335,7 @@ fn info(
 
 struct LoadedPlugin {
     manifest: PluginManifest,
+    values: Map<String, Value>,
     /// `None` until the current permissions are approved.
     instance: Option<Mutex<Plugin>>,
     permissions_changed: bool,
@@ -217,6 +344,7 @@ struct LoadedPlugin {
 
 pub struct PluginHost {
     dir: PathBuf,
+    app: AppHandle,
     plugins: RwLock<Vec<Arc<LoadedPlugin>>>,
     /// Load and call errors, keyed by plugin id (or folder name).
     errors: RwLock<BTreeMap<String, String>>,
@@ -235,6 +363,7 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     let host = Arc::new(PluginHost {
         dir,
+        app: app.clone(),
         plugins: RwLock::new(Vec::new()),
         errors: RwLock::new(BTreeMap::new()),
         watcher: Mutex::new(None),
@@ -254,13 +383,12 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     *host.watcher.lock().unwrap() = Some(watcher);
 
     let reload_host = host.clone();
-    let app = app.clone();
     std::thread::spawn(move || {
         while receiver.recv().is_ok() {
             // Copies arrive as bursts of events; reload once they settle.
             while receiver.recv_timeout(RELOAD_DEBOUNCE).is_ok() {}
             reload_host.reload();
-            let _ = app.emit(CHANGED_EVENT, ());
+            let _ = reload_host.app.emit(CHANGED_EVENT, ());
         }
     });
 
@@ -283,7 +411,7 @@ impl PluginHost {
                 if !path.is_dir() || folder.starts_with('.') {
                     continue;
                 }
-                match load_plugin(&path) {
+                match load_plugin(&path, &self.app) {
                     Ok(plugin) => loaded.push(Arc::new(plugin)),
                     Err(error) => {
                         errors.insert(folder, error);
@@ -298,6 +426,13 @@ impl PluginHost {
 
     fn snapshot(&self) -> Vec<Arc<LoadedPlugin>> {
         self.plugins.read().unwrap().clone()
+    }
+
+    fn find(&self, id: &str) -> Result<Arc<LoadedPlugin>, String> {
+        self.snapshot()
+            .into_iter()
+            .find(|plugin| plugin.manifest.id == id)
+            .ok_or_else(|| format!("plugin not found: {id}"))
     }
 
     fn record_error(&self, id: &str, message: String) {
@@ -333,7 +468,7 @@ impl PluginHost {
         })
     }
 
-    fn provide(&self, plugin: &LoadedPlugin) -> Result<Option<Value>, String> {
+    fn provide(&self, plugin: &LoadedPlugin, input: &Value) -> Result<Option<Value>, String> {
         let interval = Duration::from_millis(
             plugin
                 .manifest
@@ -347,15 +482,16 @@ impl PluginHost {
             }
         }
         let value = self
-            .call(plugin, Hook::Provide, &Value::Null)?
+            .call(plugin, Hook::Provide, input)?
             .filter(|value| !value.is_null());
         *cache = Some((Instant::now(), value.clone()));
         Ok(value)
     }
 }
 
-fn load_plugin(path: &Path) -> Result<LoadedPlugin, String> {
+fn load_plugin(path: &Path, app: &AppHandle) -> Result<LoadedPlugin, String> {
     let manifest = read_manifest(path)?;
+    let values = read_values(path, &manifest)?;
     let approval = match std::fs::read_to_string(path.join(APPROVAL_FILE)) {
         Ok(text) => {
             Some(serde_json::from_str::<Approval>(&text).map_err(|error| error.to_string())?)
@@ -365,31 +501,103 @@ fn load_plugin(path: &Path) -> Result<LoadedPlugin, String> {
     };
     let approved = approval.as_ref() == Some(&Approval::of(&manifest));
     let instance = if approved {
-        Some(Mutex::new(instantiate(path, &manifest)?))
+        Some(Mutex::new(instantiate(path, &manifest, &values, app)?))
     } else {
         None
     };
     Ok(LoadedPlugin {
         permissions_changed: approval.is_some() && !approved,
         manifest,
+        values,
         instance,
         provide_cache: Mutex::new(None),
     })
 }
 
-fn instantiate(path: &Path, manifest: &PluginManifest) -> Result<Plugin, String> {
+fn instantiate(
+    path: &Path,
+    manifest: &PluginManifest,
+    values: &Map<String, Value>,
+    app: &AppHandle,
+) -> Result<Plugin, String> {
+    let mut config = manifest.config.clone();
+    for (key, value) in values {
+        config.insert(key.clone(), config_text(value));
+    }
+    let locale = if crate::backend_locale::load_locale(app).is_en() {
+        "en-US"
+    } else {
+        "zh-CN"
+    };
+    config.insert(LOCALE_CONFIG_KEY.to_string(), locale.to_string());
+    config.insert(PID_CONFIG_KEY.to_string(), std::process::id().to_string());
+    let offset_minutes = chrono::Local::now().offset().local_minus_utc() / 60;
+    config.insert(
+        UTC_OFFSET_CONFIG_KEY.to_string(),
+        offset_minutes.to_string(),
+    );
+
+    // Folders that do not exist on this machine are not mounted.
+    let mut mounts = Vec::new();
+    for (host_dir, guest_dir) in &manifest.allowed_paths {
+        if let Some(expanded) = expand_path(host_dir, values).filter(|dir| Path::new(dir).is_dir())
+        {
+            mounts.push((expanded, PathBuf::from(guest_dir)));
+        }
+    }
+
     let wasm_manifest = Manifest::new([Wasm::file(path.join(&manifest.entry))])
         .with_allowed_hosts(manifest.allowed_hosts.clone().into_iter())
-        .with_allowed_paths(
-            manifest
-                .allowed_paths
-                .iter()
-                .map(|(host, guest)| (host.clone(), PathBuf::from(guest))),
-        )
-        .with_config(manifest.config.clone().into_iter())
+        .with_allowed_paths(mounts.into_iter())
+        .with_config(config.into_iter())
         .with_timeout(CALL_TIMEOUT)
         .with_memory_max(MEMORY_MAX_PAGES);
-    Plugin::new(&wasm_manifest, [], true).map_err(|error| error.to_string())
+    Plugin::new(
+        &wasm_manifest,
+        plugin_bridge::functions(&manifest.id, &manifest.ipc, app),
+        true,
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn config_text(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// Expands `{setting:key}` (one of the plugin's own settings) or a leading
+/// `${VAR:-fallback}`, then a leading `~`. Returns `None` for an empty setting
+/// or an unset variable without fallback; such folders are not mounted.
+fn expand_path(raw: &str, values: &Map<String, Value>) -> Option<String> {
+    let value = if let Some(key) = raw
+        .strip_prefix("{setting:")
+        .and_then(|rest| rest.strip_suffix('}'))
+    {
+        values.get(key)?.as_str()?.trim().to_string()
+    } else if let Some((expression, tail)) =
+        raw.strip_prefix("${").and_then(|rest| rest.split_once('}'))
+    {
+        let (name, fallback) = expression.split_once(":-").unwrap_or((expression, ""));
+        let base = std::env::var(name)
+            .ok()
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| fallback.to_string());
+        if base.is_empty() {
+            return None;
+        }
+        format!("{base}{tail}")
+    } else {
+        raw.to_string()
+    };
+    if value.is_empty() {
+        return None;
+    }
+    match value.strip_prefix('~') {
+        Some(rest) => std::env::home_dir().map(|home| format!("{}{rest}", home.display())),
+        None => Some(value),
+    }
 }
 
 fn read_manifest(path: &Path) -> Result<PluginManifest, String> {
@@ -414,6 +622,43 @@ fn validate_id(id: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("invalid plugin id: {id}"))
+    }
+}
+
+/// Defaults from the manifest, overlaid with what the user saved. Saved keys the
+/// manifest no longer declares (after an update) are left out.
+fn read_values(path: &Path, manifest: &PluginManifest) -> Result<Map<String, Value>, String> {
+    let saved: Map<String, Value> = match std::fs::read_to_string(path.join(SETTINGS_FILE)) {
+        Ok(text) => serde_json::from_str(&text).map_err(|error| error.to_string())?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Map::new(),
+        Err(error) => return Err(error.to_string()),
+    };
+    Ok(manifest
+        .settings
+        .iter()
+        .map(|spec| {
+            let value = saved
+                .get(&spec.key)
+                .cloned()
+                .unwrap_or_else(|| spec.default.clone());
+            (spec.key.clone(), value)
+        })
+        .collect())
+}
+
+fn validate_value(spec: &SettingSpec, value: &Value) -> Result<(), String> {
+    let valid = match spec.kind {
+        SettingKind::Text => value.is_string(),
+        SettingKind::Number => value.is_number(),
+        SettingKind::Toggle => value.is_boolean(),
+        SettingKind::Select => value
+            .as_str()
+            .is_some_and(|text| spec.options.iter().any(|option| option.value == text)),
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(format!("invalid value for setting {}: {value}", spec.key))
     }
 }
 
@@ -443,7 +688,7 @@ pub fn process(snapshot: &mut ForegroundSnapshot) -> Result<(bool, Map<String, V
     };
     let plugins = host.snapshot();
     for plugin in &plugins {
-        if let Some(status) = host.provide(plugin)? {
+        if let Some(status) = host.provide(plugin, &activity_input(snapshot))? {
             apply_status(snapshot, &status);
         }
     }
@@ -544,6 +789,14 @@ pub fn after_action(action: Action, payload: &impl Serialize, outcome: Result<&V
     }
 }
 
+/// IPC Bridge: forwards a request from the plugin's UI script to its `on_message`.
+pub fn bridge_call(id: &str, message: &Value) -> Result<Value, String> {
+    let host = require_host()?;
+    let plugin = host.find(id)?;
+    host.call(&plugin, Hook::OnMessage, message)?
+        .ok_or_else(|| format!("{id} is not enabled or does not export on_message"))
+}
+
 pub fn list() -> Vec<PluginInfo> {
     let Some(host) = host() else {
         return Vec::new();
@@ -555,6 +808,7 @@ pub fn list() -> Vec<PluginInfo> {
         .map(|plugin| {
             info(
                 &plugin.manifest,
+                plugin.values.clone(),
                 plugin.instance.is_some(),
                 plugin.permissions_changed,
                 errors.get(&plugin.manifest.id).cloned(),
@@ -565,13 +819,17 @@ pub fn list() -> Vec<PluginInfo> {
         if !infos.iter().any(|info| info.id == folder) {
             infos.push(PluginInfo {
                 id: folder.clone(),
-                name: folder,
+                name: Text::Plain(folder),
                 version: String::new(),
-                description: String::new(),
+                description: None,
                 hooks: Vec::new(),
                 permissions: Vec::new(),
                 allowed_hosts: Vec::new(),
                 allowed_paths: Vec::new(),
+                ipc: Vec::new(),
+                settings: Vec::new(),
+                values: Map::new(),
+                ui: None,
                 enabled: false,
                 permissions_changed: false,
                 error: Some(error),
@@ -608,9 +866,9 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
             .map_err(|error| error.to_string())?;
         Ok(PluginManifest {
             id: id.clone(),
-            name: id,
+            name: Text::Plain(id),
             version: "0.0.0".to_string(),
-            description: String::new(),
+            description: None,
             entry: WASM_FILE.to_string(),
             hooks: Hook::ALL
                 .into_iter()
@@ -620,6 +878,9 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
             allowed_hosts: Vec::new(),
             allowed_paths: BTreeMap::new(),
             config: BTreeMap::new(),
+            settings: Vec::new(),
+            ui: None,
+            ipc: Vec::new(),
         })
     } else {
         Err(format!("unsupported plugin file: {file_name}"))
@@ -628,12 +889,13 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
 
 /// Describes a package without installing it, so the user can review its permissions.
 pub fn inspect(file_name: &str, bytes: &[u8]) -> Result<PluginInfo, String> {
-    Ok(info(
-        &package_manifest(file_name, bytes)?,
-        false,
-        false,
-        None,
-    ))
+    let manifest = package_manifest(file_name, bytes)?;
+    let defaults = manifest
+        .settings
+        .iter()
+        .map(|spec| (spec.key.clone(), spec.default.clone()))
+        .collect();
+    Ok(info(&manifest, defaults, false, false, None))
 }
 
 pub fn download(url: &str) -> Result<Vec<u8>, String> {
@@ -646,6 +908,7 @@ pub fn download(url: &str) -> Result<Vec<u8>, String> {
 
 /// Installs a package the user reviewed and approved. Files are unpacked into a
 /// hidden staging folder first, so the watcher never sees a half-written plugin.
+/// Saved settings of a previous version are kept.
 pub fn install(file_name: &str, bytes: &[u8]) -> Result<(), String> {
     let host = require_host()?;
     let manifest = package_manifest(file_name, bytes)?;
@@ -665,6 +928,10 @@ pub fn install(file_name: &str, bytes: &[u8]) -> Result<(), String> {
     write_approval(&staging, &manifest)?;
 
     let target = host.dir.join(&manifest.id);
+    if target.join(SETTINGS_FILE).exists() {
+        std::fs::copy(target.join(SETTINGS_FILE), staging.join(SETTINGS_FILE))
+            .map_err(|error| error.to_string())?;
+    }
     if target.exists() {
         std::fs::remove_dir_all(&target).map_err(|error| error.to_string())?;
     }
@@ -699,6 +966,68 @@ pub fn set_enabled(id: &str, enabled: bool) -> Result<(), String> {
     }
     host.reload();
     Ok(())
+}
+
+/// Saves the settings form; the plugin is reloaded with the new values.
+pub fn set_settings(id: &str, values: &Map<String, Value>) -> Result<(), String> {
+    validate_id(id)?;
+    let host = require_host()?;
+    let path = host.dir.join(id);
+    let manifest = read_manifest(&path)?;
+    for (key, value) in values {
+        let spec = manifest
+            .settings
+            .iter()
+            .find(|spec| &spec.key == key)
+            .ok_or_else(|| format!("unknown setting: {key}"))?;
+        validate_value(spec, value)?;
+    }
+    let text = serde_json::to_string_pretty(values).map_err(|error| error.to_string())?;
+    std::fs::write(path.join(SETTINGS_FILE), text).map_err(|error| error.to_string())?;
+    host.reload();
+    Ok(())
+}
+
+/// Serves a UI file declared in the manifest of an enabled plugin, with its MIME type.
+pub fn ui_asset(id: &str, file: &str) -> Result<(Vec<u8>, &'static str), String> {
+    let host = require_host()?;
+    let plugin = host.find(id)?;
+    if plugin.instance.is_none() {
+        return Err(format!("{id} is not enabled"));
+    }
+    let ui = plugin
+        .manifest
+        .ui
+        .as_ref()
+        .ok_or_else(|| format!("{id} has no UI files"))?;
+    let mime = if ui.style.as_deref() == Some(file) {
+        "text/css"
+    } else if ui.script.as_deref() == Some(file) {
+        "text/javascript"
+    } else {
+        return Err(format!("{file} is not declared in plugin.yaml"));
+    };
+    let bytes = std::fs::read(host.dir.join(id).join(file)).map_err(|error| error.to_string())?;
+    Ok((bytes, mime))
+}
+
+/// Handles `waken-plugin://localhost/<id>/<file>` (`http://waken-plugin.localhost/…` on Windows).
+/// Module scripts load cross-origin, so the response allows any origin.
+pub fn serve_ui(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    let path = request.uri().path().trim_start_matches('/');
+    let result = path
+        .split_once('/')
+        .ok_or_else(|| format!("invalid plugin asset path: {path}"))
+        .and_then(|(id, file)| ui_asset(id, file));
+    let builder = tauri::http::Response::builder().header("Access-Control-Allow-Origin", "*");
+    match result {
+        Ok((bytes, mime)) => builder.status(200).header("Content-Type", mime).body(bytes),
+        Err(error) => builder
+            .status(404)
+            .header("Content-Type", "text/plain")
+            .body(error.into_bytes()),
+    }
+    .expect("plugin asset response is valid")
 }
 
 pub fn open_dir() -> Result<(), String> {

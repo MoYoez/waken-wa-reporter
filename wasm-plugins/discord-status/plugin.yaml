@@ -1,0 +1,32 @@
+id: discord-status
+name:
+  zh-CN: Discord 状态
+  en-US: Discord status
+version: 1.0.0
+description:
+  zh-CN: 每次上报成功后，把当前应用和窗口标题同步到 Discord 个人状态。需要 Discord 桌面版正在运行。
+  en-US: After each accepted report, shows the current app and window title as your Discord status. Discord desktop must be running.
+entry: plugin.wasm
+hooks:
+  - after_action
+ipc:
+  - discord-ipc-*
+settings:
+  - key: application_id
+    type: text
+    label:
+      zh-CN: Application ID
+      en-US: Application ID
+    help:
+      zh-CN: 在 Discord 开发者后台创建应用后得到的 ID，状态会以这个应用的名字显示。
+      en-US: The ID of an app created in the Discord Developer Portal. Your status shows under this app's name.
+    default: ""
+  - key: show_title
+    type: toggle
+    label:
+      zh-CN: 显示窗口标题
+      en-US: Show window title
+    help:
+      zh-CN: 关闭后只显示应用名；有播放内容时显示歌曲。
+      en-US: When off, only the app name is shown, plus the song when something is playing.
+    default: true

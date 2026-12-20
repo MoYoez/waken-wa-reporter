@@ -36,7 +36,10 @@ pub(super) fn build_activity_report_body(config: &ClientConfig, payload: Activit
         "is_charging": payload.is_charging,
         "device_type": normalize_optional_trimmed(payload.device_type),
         "push_mode": normalize_optional_trimmed(payload.push_mode),
-        "metadata": with_dc_source_metadata(payload.metadata, &config.discord_source_id),
+        "metadata": match payload.metadata {
+            Some(Value::Object(map)) => Value::Object(map),
+            _ => Value::Object(Map::new()),
+        },
     })
 }
 
@@ -109,24 +112,6 @@ pub(super) fn reporter_start_error_code(error: &str) -> Option<&'static str> {
     }
 }
 
-pub(super) fn discord_start_error_code(error: &str) -> Option<&'static str> {
-    if error.contains("缺少站点地址") || error.contains("Site URL is required") {
-        Some("backendErrors.discordConfigBaseUrlMissing")
-    } else if error.contains("缺少 Discord Application ID")
-        || error.contains("Discord Application ID is required")
-    {
-        Some("backendErrors.discordConfigAppIdMissing")
-    } else if error.contains("缺少 Discord 来源标识")
-        || error.contains("Discord source ID is required")
-    {
-        Some("backendErrors.discordConfigSourceIdMissing")
-    } else if error.contains("仍在退出") || error.contains("still stopping") {
-        Some("backendErrors.discordWorkerStopping")
-    } else {
-        None
-    }
-}
-
 fn normalize_optional_trimmed<T>(value: Option<T>) -> Option<String>
 where
     T: AsRef<str>,
@@ -134,18 +119,4 @@ where
     value
         .map(|value| value.as_ref().trim().to_string())
         .filter(|value| !value.is_empty())
-}
-
-fn with_dc_source_metadata(metadata: Option<Value>, dc_source: &str) -> Value {
-    let mut map = match metadata {
-        Some(Value::Object(map)) => map,
-        _ => Map::new(),
-    };
-    if !dc_source.trim().is_empty() {
-        map.insert(
-            "dc_source".into(),
-            Value::String(dc_source.trim().to_string()),
-        );
-    }
-    Value::Object(map)
 }

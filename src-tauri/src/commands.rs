@@ -8,14 +8,10 @@ use serde_json::Value;
 use tauri::AppHandle;
 use tauri::State;
 
-#[cfg(desktop)]
-use crate::discord_presence::DiscordPresenceRuntime;
-#[cfg(desktop)]
-use crate::models::DiscordPresenceSnapshot;
 use crate::models::{
-    ActivityPayload, AiAgentStatusPreview, AndroidPermissionStatus, ApiResult, AppStatePayload,
-    ClientCapabilities, ClientConfig, ExistingReporterConfig, ImportedIntegrationConfig,
-    InspirationEntryCreateInput, PlatformSelfTestResult, RealtimeReporterSnapshot,
+    ActivityPayload, AndroidPermissionStatus, ApiResult, AppStatePayload, ClientCapabilities,
+    ClientConfig, ExistingReporterConfig, ImportedIntegrationConfig, InspirationEntryCreateInput,
+    PlatformSelfTestResult, RealtimeReporterSnapshot,
 };
 use crate::realtime_reporter::ReporterRuntime;
 
@@ -135,6 +131,26 @@ pub fn list_plugins() -> PluginListResult {
 #[tauri::command]
 pub async fn install_plugin(file_name: String, bytes: Vec<u8>) -> PluginListResult {
     plugin_action(move || crate::plugins::install(&file_name, &bytes)).await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn set_plugin_settings(
+    id: String,
+    values: serde_json::Map<String, Value>,
+) -> PluginListResult {
+    plugin_action(move || crate::plugins::set_settings(&id, &values)).await
+}
+
+/// IPC Bridge: a request from a plugin's UI script to its `on_message`.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn plugin_bridge_call(id: String, message: Value) -> Result<ApiResult<Value>, String> {
+    let result =
+        tauri::async_runtime::spawn_blocking(move || crate::plugins::bridge_call(&id, &message))
+            .await
+            .map_err(|error| error.to_string())?;
+    Ok(plugin_api(result))
 }
 
 /// Reads a package's manifest and permissions without installing it.
@@ -267,14 +283,6 @@ pub async fn upload_inspiration_asset(
 }
 
 #[tauri::command]
-pub fn preview_ai_agent_status(
-    app: AppHandle,
-    config: ClientConfig,
-) -> Result<ApiResult<AiAgentStatusPreview>, String> {
-    runtime::preview_ai_agent_status(app, config)
-}
-
-#[tauri::command]
 pub fn start_realtime_reporter(
     app: AppHandle,
     reporter: State<'_, ReporterRuntime>,
@@ -295,32 +303,6 @@ pub fn get_realtime_reporter_snapshot(
     reporter: State<'_, ReporterRuntime>,
 ) -> Result<ApiResult<RealtimeReporterSnapshot>, String> {
     runtime::get_realtime_reporter_snapshot(reporter)
-}
-
-#[cfg(desktop)]
-#[tauri::command]
-pub fn start_discord_presence_sync(
-    app: AppHandle,
-    discord_presence_runtime: State<'_, DiscordPresenceRuntime>,
-    config: ClientConfig,
-) -> Result<ApiResult<DiscordPresenceSnapshot>, String> {
-    runtime::start_discord_presence_sync(app, discord_presence_runtime, config)
-}
-
-#[cfg(desktop)]
-#[tauri::command]
-pub fn stop_discord_presence_sync(
-    discord_presence_runtime: State<'_, DiscordPresenceRuntime>,
-) -> Result<ApiResult<DiscordPresenceSnapshot>, String> {
-    runtime::stop_discord_presence_sync(discord_presence_runtime)
-}
-
-#[cfg(desktop)]
-#[tauri::command]
-pub fn get_discord_presence_snapshot(
-    discord_presence_runtime: State<'_, DiscordPresenceRuntime>,
-) -> Result<ApiResult<DiscordPresenceSnapshot>, String> {
-    runtime::get_discord_presence_snapshot(discord_presence_runtime)
 }
 
 #[tauri::command]

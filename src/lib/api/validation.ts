@@ -6,7 +6,7 @@ const DEFAULT_CAPABILITIES: ClientCapabilities = {
   neteaseNativeSmtc: false,
   tray: true,
   platformSelfTest: true,
-  discordPresence: true,
+  plugins: true,
   autostart: true,
   qrImport: false,
   persistentNotification: false,

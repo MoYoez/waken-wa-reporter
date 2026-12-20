@@ -1,4 +1,4 @@
-import { computed, watch } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "primevue/usetoast";
 
@@ -26,8 +26,6 @@ export function useAppShell() {
     capabilities,
     config,
     currentLocale,
-    discordBusy,
-    discordPresenceSnapshot,
     existingReporterConfig,
     hydrated,
     importingReporterConfig,
@@ -51,8 +49,6 @@ export function useAppShell() {
 
   const {
     autostartSupported,
-    discordReadiness,
-    discordSupported,
     isNativeNotice,
     localeRestartRequired,
     readiness,
@@ -142,17 +138,12 @@ export function useAppShell() {
   const {
     closePendingApprovalDialog,
     handlePendingApproval,
-    handleStartDiscordPresence,
     handleStartReporter,
-    handleStopDiscordPresence,
     handleStopReporter,
-    refreshDiscordPresenceSnapshot,
     refreshReporterSnapshot,
     runMobileConnectivityProbe,
-    shouldPollDiscordPresenceSnapshot,
     shouldPollReporterSnapshot,
     stopAllPolling,
-    syncDiscordPresencePolling,
     syncReporterPolling,
   } = useAppShellRuntime({
     t: translateText,
@@ -161,14 +152,11 @@ export function useAppShell() {
     config,
     activeSection,
     reporterBusy,
-    discordBusy,
     mobileConnectivity,
     reporterSnapshot,
-    discordPresenceSnapshot,
     pendingApprovalDialogVisible,
     lastMobileConnectivitySignature,
     reporterSupported,
-    discordSupported,
     readiness,
     rememberVerifiedGeneratedHashKey,
   });
@@ -210,10 +198,8 @@ export function useAppShell() {
     existingReporterConfig,
     verifiedGeneratedHashKey,
     reporterSnapshot,
-    discordPresenceSnapshot,
     reporterSupported,
     readiness,
-    discordReadiness,
     applyLocale,
     resolveAutostartConfig,
     normalizeConfigByCapabilities,
@@ -223,10 +209,7 @@ export function useAppShell() {
     syncDeviceTypeByViewport,
     refreshReporterSnapshot,
     syncReporterPolling,
-    refreshDiscordPresenceSnapshot,
-    syncDiscordPresencePolling,
     handleStartReporter,
-    handleStartDiscordPresence,
   });
 
   const { initializeDeepLinks } = useAppShellDeepLinks({
@@ -266,60 +249,29 @@ export function useAppShell() {
     activeSection,
     visibleSections,
     reporterSupported,
-    discordSupported,
     readiness,
     reporterSnapshot,
-    discordPresenceSnapshot,
     pendingApprovalDialogVisible,
     lastPendingApprovalSeen,
     ensureVisibleSection,
     syncDeviceTypeByViewport,
     syncReporterPolling,
-    syncDiscordPresencePolling,
     refreshReporterSnapshot,
-    refreshDiscordPresenceSnapshot,
     runMobileConnectivityProbe,
   });
-
-  // Discord presence is opt-in: follow the saved toggle, restarting on saved config changes.
-  watch(
-    () => {
-      const saved = persistedConfig.value;
-      return [
-        saved.discordEnabled,
-        saved.baseUrl.trim(),
-        saved.discordApplicationId.trim(),
-      ].join("|");
-    },
-    async () => {
-      if (!hydrated.value || !discordSupported.value) {
-        return;
-      }
-      const saved = persistedConfig.value;
-      if (discordPresenceSnapshot.value.running) {
-        await handleStopDiscordPresence();
-      }
-      if (saved.discordEnabled && saved.baseUrl.trim() && saved.discordApplicationId.trim()) {
-        await handleStartDiscordPresence();
-      }
-    },
-    { flush: "sync" },
-  );
 
   useAppShellLifecycle({
     syncViewportWidth,
     syncReporterPolling,
-    syncDiscordPresencePolling,
     shouldPollReporterSnapshot,
-    shouldPollDiscordPresenceSnapshot,
     refreshReporterSnapshot,
-    refreshDiscordPresenceSnapshot,
     bootstrapAppShell: bootstrapAppShellWithDeepLinks,
     stopAllPolling,
   });
 
   return {
     activeSection,
+    persistedConfig,
     applyLocale,
     applySettingsChanges,
     capabilities,
@@ -328,7 +280,6 @@ export function useAppShell() {
     completeOnboardingSetup,
     config,
     currentLocale,
-    discordPresenceSnapshot,
     existingReporterConfig,
     handlePendingApproval,
     handlePresetSaved,

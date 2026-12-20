@@ -13,12 +13,10 @@ import { resolveApiErrorMessage } from "../localizedText";
 import type {
   ActivityFeedData,
   ActivityPayload,
-  AiAgentStatusPreview,
   ApiResult,
   AndroidPermissionStatus,
   ClientCapabilities,
   ClientConfig,
-  DiscordPresenceSnapshot,
   ExistingReporterConfig,
   ImportedIntegrationConfig,
   InspirationAssetUploadResult,
@@ -141,12 +139,6 @@ export async function cancelImportQrCodeScan(): Promise<void> {
   }
 }
 
-export async function previewAiAgentStatus(
-  config: ClientConfig,
-): Promise<ApiResult<AiAgentStatusPreview>> {
-  return invokeApi("preview_ai_agent_status", { config });
-}
-
 export async function startRealtimeReporter(
   config: ClientConfig,
 ): Promise<ApiResult<RealtimeReporterSnapshot>> {
@@ -159,20 +151,6 @@ export async function stopRealtimeReporter(): Promise<ApiResult<RealtimeReporter
 
 export async function getRealtimeReporterSnapshot(): Promise<ApiResult<RealtimeReporterSnapshot>> {
   return invokeApi("get_realtime_reporter_snapshot");
-}
-
-export async function startDiscordPresenceSync(
-  config: ClientConfig,
-): Promise<ApiResult<DiscordPresenceSnapshot>> {
-  return invokeApi("start_discord_presence_sync", { config });
-}
-
-export async function stopDiscordPresenceSync(): Promise<ApiResult<DiscordPresenceSnapshot>> {
-  return invokeApi("stop_discord_presence_sync");
-}
-
-export async function getDiscordPresenceSnapshot(): Promise<ApiResult<DiscordPresenceSnapshot>> {
-  return invokeApi("get_discord_presence_snapshot");
 }
 
 export async function runPlatformSelfTest(): Promise<ApiResult<PlatformSelfTestResult>> {
@@ -235,6 +213,18 @@ export async function uninstallPlugin(id: string): Promise<ApiResult<PluginInfo[
 
 export async function setPluginEnabled(id: string, enabled: boolean): Promise<ApiResult<PluginInfo[]>> {
   return invokeApi("set_plugin_enabled", { id, enabled });
+}
+
+export async function setPluginSettings(
+  id: string,
+  values: Record<string, unknown>,
+): Promise<ApiResult<PluginInfo[]>> {
+  return invokeApi("set_plugin_settings", { id, values });
+}
+
+/** IPC Bridge: sends a request to the plugin's `on_message` and returns its response. */
+export async function pluginBridgeCall(id: string, message: unknown): Promise<ApiResult<unknown>> {
+  return invokeApi("plugin_bridge_call", { id, message });
 }
 
 export async function openPluginsDir(): Promise<ApiResult<PluginInfo[]>> {

@@ -1,15 +1,15 @@
-mod ai_agent_bridge;
 #[cfg(desktop)]
 mod autostart;
 mod backend_locale;
 mod commands;
-mod discord_presence;
 mod http_client;
 mod import_config;
 #[cfg(desktop)]
 mod mint_service;
 mod models;
 mod platform;
+#[cfg(desktop)]
+mod plugin_bridge;
 #[cfg(desktop)]
 mod plugins;
 mod realtime_reporter;
@@ -32,7 +32,6 @@ use tauri::{Emitter, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
 #[cfg(desktop)]
-use discord_presence::{config_is_ready as discord_config_is_ready, DiscordPresenceRuntime};
 use realtime_reporter::{config_is_ready, ReporterRuntime};
 
 #[cfg(desktop)]
@@ -92,9 +91,6 @@ pub fn run() {
         .plugin(tauri_plugin_device_info::init());
 
     let builder = builder.manage(ReporterRuntime::new());
-
-    #[cfg(desktop)]
-    let builder = builder.manage(DiscordPresenceRuntime::new());
 
     let builder = builder
         .setup(|app| {
@@ -158,16 +154,6 @@ pub fn run() {
                     );
                 }
 
-                if saved_state.config.discord_enabled
-                    && discord_config_is_ready(&saved_state.config)
-                {
-                    let discord_presence_runtime = app.state::<DiscordPresenceRuntime>();
-                    let _ = discord_presence_runtime.start(
-                        saved_state.config.clone(),
-                        backend_locale::BackendLocale::from_preference(&saved_state.locale),
-                    );
-                }
-
                 if started_from_autostart {
                     let _ = tray::hide_main_window(app.handle());
                 }
@@ -204,6 +190,11 @@ pub fn run() {
         });
 
     #[cfg(desktop)]
+    let builder = builder.register_uri_scheme_protocol("waken-plugin", |_context, request| {
+        plugins::serve_ui(request)
+    });
+
+    #[cfg(desktop)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         commands::load_app_state,
         commands::save_app_state,
@@ -219,6 +210,8 @@ pub fn run() {
         commands::uninstall_plugin,
         commands::set_plugin_enabled,
         commands::open_plugins_dir,
+        commands::set_plugin_settings,
+        commands::plugin_bridge_call,
         commands::parse_imported_integration_config,
         commands::get_client_capabilities,
         commands::submit_activity_report,
@@ -227,13 +220,9 @@ pub fn run() {
         commands::probe_connectivity,
         commands::create_inspiration_entry,
         commands::upload_inspiration_asset,
-        commands::preview_ai_agent_status,
         commands::start_realtime_reporter,
         commands::stop_realtime_reporter,
         commands::get_realtime_reporter_snapshot,
-        commands::start_discord_presence_sync,
-        commands::stop_discord_presence_sync,
-        commands::get_discord_presence_snapshot,
         commands::run_platform_self_test,
         commands::request_accessibility_permission,
         commands::get_android_permission_status,
@@ -256,7 +245,6 @@ pub fn run() {
         commands::probe_connectivity,
         commands::create_inspiration_entry,
         commands::upload_inspiration_asset,
-        commands::preview_ai_agent_status,
         commands::start_realtime_reporter,
         commands::stop_realtime_reporter,
         commands::get_realtime_reporter_snapshot,

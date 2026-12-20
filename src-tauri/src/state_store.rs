@@ -4,7 +4,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
@@ -34,20 +33,6 @@ fn ensure_generated_hash_key(payload: &mut AppStatePayload) -> bool {
         return true;
     }
     false
-}
-
-fn ensure_discord_source_id(payload: &mut AppStatePayload) -> bool {
-    if payload.config.discord_source_id.trim().is_empty() {
-        payload.config.discord_source_id = new_discord_source_id();
-        return true;
-    }
-    false
-}
-
-fn new_discord_source_id() -> String {
-    let seed = Uuid::new_v4().to_string();
-    let digest = Sha256::digest(seed.as_bytes());
-    format!("{digest:x}")
 }
 
 pub fn load_app_state(app: &AppHandle) -> Result<AppStatePayload, String> {
@@ -91,9 +76,7 @@ pub fn load_app_state(app: &AppHandle) -> Result<AppStatePayload, String> {
 
     payload.config.api_token = token_cipher::decrypt_from_storage(&payload.config.api_token);
 
-    let generated_hash_changed = ensure_generated_hash_key(&mut payload);
-    let discord_source_changed = ensure_discord_source_id(&mut payload);
-    if generated_hash_changed || discord_source_changed {
+    if ensure_generated_hash_key(&mut payload) {
         save_app_state(app, &payload)?;
     }
 
@@ -105,7 +88,6 @@ pub fn save_app_state(app: &AppHandle, payload: &AppStatePayload) -> Result<(), 
     ensure_parent_dir(&path)?;
     let mut payload = payload.clone();
     let _ = ensure_generated_hash_key(&mut payload);
-    let _ = ensure_discord_source_id(&mut payload);
     payload.config.api_token = token_cipher::encrypt_for_storage(&payload.config.api_token);
     let content = serde_json::to_string_pretty(&payload)
         .map_err(|error| format!("序列化状态失败：{error}"))?;

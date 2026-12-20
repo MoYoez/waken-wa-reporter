@@ -5,7 +5,6 @@ import { normalizeLocale, type SupportedLocale } from "@/i18n";
 import type {
   ClientCapabilities,
   ClientConfig,
-  DiscordPresenceSnapshot,
   RealtimeReporterSnapshot,
 } from "@/types";
 
@@ -18,18 +17,14 @@ interface UseAppShellWatchersOptions {
   activeSection: Ref<AppSection>;
   visibleSections: ComputedRef<SectionNavItem[]>;
   reporterSupported: ComputedRef<boolean>;
-  discordSupported: ComputedRef<boolean>;
   readiness: ComputedRef<boolean>;
   reporterSnapshot: Ref<RealtimeReporterSnapshot>;
-  discordPresenceSnapshot: Ref<DiscordPresenceSnapshot>;
   pendingApprovalDialogVisible: Ref<boolean>;
   lastPendingApprovalSeen: Ref<string>;
   ensureVisibleSection: () => void;
   syncDeviceTypeByViewport: () => void;
   syncReporterPolling: () => void;
-  syncDiscordPresencePolling: () => void;
   refreshReporterSnapshot: () => Promise<void>;
-  refreshDiscordPresenceSnapshot: () => Promise<void>;
   runMobileConnectivityProbe: (force?: boolean) => Promise<void>;
 }
 
@@ -56,11 +51,7 @@ export function useAppShellWatchers(options: UseAppShellWatchersOptions) {
       if (options.reporterSupported.value && section !== "inspiration") {
         void options.refreshReporterSnapshot();
       }
-      if (options.discordSupported.value) {
-        void options.refreshDiscordPresenceSnapshot();
-      }
       options.syncReporterPolling();
-      options.syncDiscordPresencePolling();
     },
   );
 
@@ -76,7 +67,6 @@ export function useAppShellWatchers(options: UseAppShellWatchersOptions) {
     () => {
       options.syncDeviceTypeByViewport();
       options.syncReporterPolling();
-      options.syncDiscordPresencePolling();
     },
     { deep: true },
   );
@@ -85,14 +75,6 @@ export function useAppShellWatchers(options: UseAppShellWatchersOptions) {
     () => options.reporterSnapshot.value.running,
     () => {
       options.syncReporterPolling();
-    },
-    { immediate: true },
-  );
-
-  watch(
-    () => options.discordPresenceSnapshot.value.running,
-    () => {
-      options.syncDiscordPresencePolling();
     },
     { immediate: true },
   );

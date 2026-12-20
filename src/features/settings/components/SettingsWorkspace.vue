@@ -4,9 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import ConnectionPanel from "@/features/settings/components/ConnectionPanel.vue";
 import SettingsAboutCard from "@/features/settings/components/SettingsAboutCard.vue";
-import SettingsAiAgentCard from "@/features/settings/components/SettingsAiAgentCard.vue";
 import SettingsAndroidNotificationCard from "@/features/settings/components/SettingsAndroidNotificationCard.vue";
-import SettingsDiscordCard from "@/features/settings/components/SettingsDiscordCard.vue";
 import SettingsPluginsCard from "@/features/settings/components/SettingsPluginsCard.vue";
 import SettingsGeneralCard from "@/features/settings/components/SettingsGeneralCard.vue";
 import SettingsReporterCard from "@/features/settings/components/SettingsReporterCard.vue";
@@ -16,14 +14,12 @@ import type { SupportedLocale } from "@/i18n";
 import type {
   ClientCapabilities,
   ClientConfig,
-  DiscordPresenceSnapshot,
 } from "@/types";
 
 const props = defineProps<{
   modelValue: ClientConfig;
   locale: SupportedLocale;
   capabilities: ClientCapabilities;
-  discordPresenceSnapshot: DiscordPresenceSnapshot;
   verifiedGeneratedHashKey: string;
   localeRestartRequired: boolean;
   restarting: boolean;
@@ -43,7 +39,6 @@ const {
   androidNotificationPermissionLoading,
   androidReporterNotificationPermissionGranted,
   autostartSupported,
-  discordSupported,
   handleRequestAndroidReporterNotificationPermission,
   handleRequestPermission,
   handleSelfTest,
@@ -163,27 +158,12 @@ onBeforeUnmount(() => {
       @restart-app="emit('restartApp')"
     />
 
-    <section v-if="reporterSupported || discordSupported" class="panel">
+    <section v-if="capabilities.plugins" class="panel">
       <div class="panel-heading">
         <h3>{{ t("settings.extensions.title") }}</h3>
       </div>
       <div class="setting-list">
-        <SettingsAiAgentCard
-          v-if="reporterSupported"
-          :model-value="modelValue.aiAgentBridge"
-          :client-config="modelValue"
-          @update:model-value="updateField('aiAgentBridge', $event)"
-        />
-        <SettingsDiscordCard
-          v-if="discordSupported"
-          :application-id="modelValue.discordApplicationId"
-          :enabled="modelValue.discordEnabled"
-          :last-error="discordPresenceSnapshot.lastError"
-          @update-application-id="updateField('discordApplicationId', $event)"
-          @update-enabled="updateField('discordEnabled', $event)"
-        />
         <SettingsPluginsCard
-          v-if="autostartSupported"
           :enabled="modelValue.pluginsEnabled"
           @update-enabled="updateField('pluginsEnabled', $event)"
         />

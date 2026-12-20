@@ -20,7 +20,7 @@ import {
   type ReporterTimingIssue,
   type ReporterTimingIssueReason,
 } from "@/lib/reporterTimingValidation";
-import type { AiAgentBridgeConfig, ClientConfig } from "@/types";
+import type { ClientConfig } from "@/types";
 
 import type {
   NormalizeConfigByCapabilities,
@@ -46,34 +46,6 @@ class SettingsSaveStageError extends Error {
   }
 }
 
-function normalizeAiAgentBridge(
-  raw: Partial<AiAgentBridgeConfig> | undefined,
-  defaults: AiAgentBridgeConfig,
-): AiAgentBridgeConfig {
-  const value = { ...defaults, ...raw };
-  const text = (input: unknown) => typeof input === "string" ? input : "";
-  const integer = (input: number, fallback: number, max: number) =>
-    Number.isFinite(input) ? Math.max(1, Math.min(max, Math.trunc(input))) : fallback;
-  return {
-    enabled: value.enabled === true,
-    overrideForegroundWhenActive: typeof value.overrideForegroundWhenActive === "boolean"
-      ? value.overrideForegroundWhenActive : defaults.overrideForegroundWhenActive,
-    ownerLabel: text(value.ownerLabel),
-    character: ["auto", "whale", "claude", "gpt", "gemini", "kimi", "qwen", "grok", "glm"].includes(value.character)
-      ? value.character : defaults.character,
-    tokenGranularity: ["rounded-k", "bucket", "exact"].includes(value.tokenGranularity)
-      ? value.tokenGranularity : defaults.tokenGranularity,
-    activeWindowMinutes: integer(value.activeWindowMinutes, defaults.activeWindowMinutes, 120),
-    feastThresholdTokens: integer(value.feastThresholdTokens, defaults.feastThresholdTokens, Number.MAX_SAFE_INTEGER),
-    whaleDataDir: text(value.whaleDataDir),
-    codexSessionsDir: text(value.codexSessionsDir),
-    claudeProjectsDir: text(value.claudeProjectsDir),
-    enableMagpieProbe: typeof value.enableMagpieProbe === "boolean"
-      ? value.enableMagpieProbe : defaults.enableMagpieProbe,
-    magpiePort: integer(value.magpiePort, defaults.magpiePort, 65535),
-  };
-}
-
 export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOptions) {
   const normalizeConfigByCapabilities: NormalizeConfigByCapabilities = (raw: ClientConfig) => {
     const fallback = defaultClientConfig();
@@ -92,7 +64,6 @@ export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOp
     const normalizedBase = {
       ...fallback,
       ...rawConfig,
-      aiAgentBridge: normalizeAiAgentBridge(raw.aiAgentBridge, fallback.aiAgentBridge),
       reportPlaybackAppIcon: Boolean(rawConfig.reportPlaybackAppIcon ?? fallback.reportPlaybackAppIcon),
       reportMediaGenre: Boolean(rawConfig.reportMediaGenre ?? fallback.reportMediaGenre),
       mediaPlaySourceRules: explicitRules,
@@ -121,7 +92,6 @@ export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOp
       deviceType: options.inferMobileDeviceType(),
       pushMode: "active",
       reporterEnabled: false,
-      discordEnabled: false,
       launchOnStartup: false,
       androidReporterNotificationEnabled: Boolean(
         normalizedBase.androidReporterNotificationEnabled,

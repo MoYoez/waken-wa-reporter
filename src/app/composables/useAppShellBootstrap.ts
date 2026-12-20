@@ -12,7 +12,6 @@ import { loadAppState } from "@/lib/persistence";
 import type {
   ClientCapabilities,
   ClientConfig,
-  DiscordPresenceSnapshot,
   ExistingReporterConfig,
   RecentPreset,
   RealtimeReporterSnapshot,
@@ -36,10 +35,8 @@ interface UseAppShellBootstrapOptions {
   existingReporterConfig: Ref<ExistingReporterConfig | null>;
   verifiedGeneratedHashKey: Ref<string>;
   reporterSnapshot: Ref<RealtimeReporterSnapshot>;
-  discordPresenceSnapshot: Ref<DiscordPresenceSnapshot>;
   reporterSupported: ComputedRef<boolean>;
   readiness: ComputedRef<boolean>;
-  discordReadiness: ComputedRef<boolean>;
   applyLocale: (nextLocale: string, persist?: boolean) => Promise<void>;
   resolveAutostartConfig: (raw: ClientConfig) => Promise<ClientConfig>;
   normalizeConfigByCapabilities: (raw: ClientConfig) => ClientConfig;
@@ -49,10 +46,7 @@ interface UseAppShellBootstrapOptions {
   syncDeviceTypeByViewport: () => void;
   refreshReporterSnapshot: () => Promise<void>;
   syncReporterPolling: () => void;
-  refreshDiscordPresenceSnapshot: () => Promise<void>;
-  syncDiscordPresencePolling: () => void;
   handleStartReporter: () => Promise<void>;
-  handleStartDiscordPresence: () => Promise<void>;
 }
 
 export function useAppShellBootstrap(options: UseAppShellBootstrapOptions) {
@@ -138,8 +132,6 @@ export function useAppShellBootstrap(options: UseAppShellBootstrapOptions) {
 
     await options.refreshReporterSnapshot();
     options.syncReporterPolling();
-    await options.refreshDiscordPresenceSnapshot();
-    options.syncDiscordPresencePolling();
 
     if (
       options.config.value.reporterEnabled
@@ -149,13 +141,6 @@ export function useAppShellBootstrap(options: UseAppShellBootstrapOptions) {
       void options.handleStartReporter();
     }
 
-    if (
-      options.config.value.discordEnabled
-      && !options.discordPresenceSnapshot.value.running
-      && options.discordReadiness.value
-    ) {
-      void options.handleStartDiscordPresence();
-    }
   }
 
   async function bootstrapAppShell(): Promise<UnlistenFn | undefined> {

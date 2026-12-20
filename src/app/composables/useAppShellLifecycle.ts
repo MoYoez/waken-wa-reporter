@@ -4,11 +4,8 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 interface UseAppShellLifecycleOptions {
   syncViewportWidth: (width: number) => void;
   syncReporterPolling: () => void;
-  syncDiscordPresencePolling: () => void;
   shouldPollReporterSnapshot: () => boolean;
-  shouldPollDiscordPresenceSnapshot: () => boolean;
   refreshReporterSnapshot: () => Promise<void>;
-  refreshDiscordPresenceSnapshot: () => Promise<void>;
   bootstrapAppShell: () => Promise<UnlistenFn | undefined>;
   stopAllPolling: () => void;
 }
@@ -22,15 +19,11 @@ export function useAppShellLifecycle(options: UseAppShellLifecycleOptions) {
 
   function onVisibilityChange() {
     options.syncReporterPolling();
-    options.syncDiscordPresencePolling();
 
     if (options.shouldPollReporterSnapshot()) {
       void options.refreshReporterSnapshot();
     }
 
-    if (options.shouldPollDiscordPresenceSnapshot()) {
-      void options.refreshDiscordPresenceSnapshot();
-    }
   }
 
   onMounted(async () => {

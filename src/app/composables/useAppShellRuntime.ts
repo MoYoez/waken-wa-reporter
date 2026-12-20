@@ -1,12 +1,10 @@
 import type { ComputedRef, Ref } from "vue";
 
 import type { NotifyPayload } from "@/lib/notify";
-import { useAppShellDiscordRuntime } from "@/app/composables/useAppShellDiscordRuntime";
 import { useAppShellMobileConnectivity } from "@/app/composables/useAppShellMobileConnectivity";
 import { useAppShellReporterRuntime } from "@/app/composables/useAppShellReporterRuntime";
 import type {
   ClientConfig,
-  DiscordPresenceSnapshot,
   MobileConnectivityState,
   PendingApprovalInfo,
   RealtimeReporterSnapshot,
@@ -22,14 +20,11 @@ interface UseAppShellRuntimeOptions {
   config: Ref<ClientConfig>;
   activeSection: Ref<string>;
   reporterBusy: Ref<boolean>;
-  discordBusy: Ref<boolean>;
   mobileConnectivity: Ref<MobileConnectivityState>;
   reporterSnapshot: Ref<RealtimeReporterSnapshot>;
-  discordPresenceSnapshot: Ref<DiscordPresenceSnapshot>;
   pendingApprovalDialogVisible: Ref<boolean>;
   lastMobileConnectivitySignature: Ref<string>;
   reporterSupported: ComputedRef<boolean>;
-  discordSupported: ComputedRef<boolean>;
   readiness: ComputedRef<boolean>;
   rememberVerifiedGeneratedHashKey: (value: string) => void;
 }
@@ -68,19 +63,8 @@ export function useAppShellRuntime(options: UseAppShellRuntimeOptions) {
     reporterSupported: options.reporterSupported,
   });
 
-  const discordRuntime = useAppShellDiscordRuntime({
-    t: options.t,
-    notify: options.notify,
-    apiErrorDetail: options.apiErrorDetail,
-    config: options.config,
-    discordBusy: options.discordBusy,
-    discordPresenceSnapshot: options.discordPresenceSnapshot,
-    discordSupported: options.discordSupported,
-  });
-
   function stopAllPolling() {
     reporterRuntime.stopReporterPolling();
-    discordRuntime.stopDiscordPresencePolling();
   }
 
   return {
@@ -89,6 +73,5 @@ export function useAppShellRuntime(options: UseAppShellRuntimeOptions) {
     stopAllPolling,
     ...mobileConnectivityRuntime,
     ...reporterRuntime,
-    ...discordRuntime,
   };
 }

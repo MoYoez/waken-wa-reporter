@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-import type { AiAgentBridgeConfig, ApiError, ApiResult, AppStatePayload, ClientConfig, RecentPreset } from "../types";
+import type { ApiError, ApiResult, AppStatePayload, ClientConfig, RecentPreset } from "../types";
 
 export interface AppStateSaveValidationIssue {
   field?: string;
@@ -54,23 +54,7 @@ export class AppStateSaveTransportError extends Error {
   }
 }
 
-export const defaultAiAgentBridgeConfig = (): AiAgentBridgeConfig => ({
-  enabled: false,
-  overrideForegroundWhenActive: true,
-  ownerLabel: "",
-  character: "auto",
-  tokenGranularity: "rounded-k",
-  activeWindowMinutes: 10,
-  feastThresholdTokens: 500_000,
-  whaleDataDir: "",
-  codexSessionsDir: "",
-  claudeProjectsDir: "",
-  enableMagpieProbe: true,
-  magpiePort: 3425,
-});
-
 export const defaultClientConfig = (): ClientConfig => ({
-  aiAgentBridge: defaultAiAgentBridgeConfig(),
   baseUrl: "",
   apiToken: "",
   generatedHashKey: "",
@@ -93,9 +77,6 @@ export const defaultClientConfig = (): ClientConfig => ({
   reportMediaGenre: false,
   neteaseMediaSource: "system",
   mediaPlaySourceRules: [],
-  discordEnabled: false,
-  discordApplicationId: "",
-  discordSourceId: "",
   launchOnStartup: false,
   pluginsEnabled: false,
   androidReporterNotificationEnabled: false,
