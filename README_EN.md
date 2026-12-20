@@ -3,54 +3,114 @@
   <span>[<a href="./README.md">简体中文</a>]</span>
 </div>
 
-> Quietly sync what you did today back to yourself.
+> 🌙 Quietly sync what you did today, back to yourself.
 
 <p align="center">
-  <img src="./src/assets/Logo.png" alt="Waken-Wa Reporter Client" width="96" height="96">
-  <h2 align="center">Waken-Wa Reporter Client</h2>
+  <img src="./src/assets/Logo.png" alt="Waken-Wa Reporter" width="100" height="100">
+  <h2 align="center">Waken-Wa Reporter💫</h2>
   <p align="center">
+    <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=MoYoez/waken-wa-reporter" />
     <img alt="License" src="https://img.shields.io/github/license/MoYoez/waken-wa-reporter" />
+    <img alt="Release" src="https://img.shields.io/github/v/release/MoYoez/waken-wa-reporter" />
     <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/MoYoez/waken-wa-reporter/tauri-ci.yml" />
   </p>
 </p>
 
-This is a cross-platform client for [Waken-Wa](https://github.com/MoYoez/Waken-Wa), built with `Tauri 2 + Vue 3 + Rust`. It covers connection setup, manual activity reporting, realtime background sync, inspiration publishing, Discord Rich Presence sync, and desktop features such as system tray persistence and launch on startup.
+<p align="center">
+  <img src=".github/assets/preview/overview.png" alt="Overview" width="720">
+</p>
 
-Both Simplified Chinese and English are available in the docs, and the app UI itself also supports switching between the two languages.
+✨ The cross-platform client for [Waken-Wa](https://github.com/MoYoez/waken-wa).
 
-## Highlights
+🎗️ Sync the apps you use, the music you play, and the thoughts you jot down to your Waken-Wa homepage.
 
-1. Graphical setup for Waken-Wa, including site URL, token, device name, polling, and heartbeat settings
-2. Import the quick-connect payload copied from the backend, or reuse an existing local `waken-wa-reporter` config
-3. Manually submit activities and, on desktop, continuously capture the foreground app, window title, and media info
-4. Review realtime sync logs, recent heartbeats, recent errors, and the current activity snapshot
-5. Write and publish inspiration content
-6. Sync this client's public feed activity to Discord Rich Presence
-7. Switch between Chinese and English; frontend copy updates immediately, backend copy updates after restart
-8. Desktop utilities such as platform self-checks, system tray persistence, and launch on startup
+> Built with `Tauri 2 + Vue 3 + Rust` for Windows, macOS, Linux, and Android.
+
+## What can it do?
+
+### 📡 Background sync
+
+<p align="center">
+  <img src=".github/assets/preview/logs.png" alt="Sync logs" width="620">
+</p>
+
+Captures the foreground app, window title, and now playing media, and reports them on the interval set by the performance mode. Every report shows up in **Logs** with its raw payload, so problems are easy to trace.
+
+### ✍️ Post inspirations
+
+<p align="center">
+  <img src=".github/assets/preview/inspiration.png" alt="Inspiration" width="620">
+</p>
+
+Write in a rich text editor, attach a cover image and a snapshot of your current status, and publish to Waken-Wa in one click.
+
+### ⚙️ Settings at a glance
+
+<p align="center">
+  <img src=".github/assets/preview/settings.png" alt="Settings" width="620">
+</p>
+
+One setting per row: connection, reported content, and performance mode all live on one page. Click the `?` next to an option to see what it does.
+
+### 🧩 Optional extensions
+
+- **AI agent status**: reads local usage of tools such as Claude Code and Codex, and reports it as your status while active
+- **Discord status**: mirrors the public feed to Discord Rich Presence
+
+Both are off by default. Turn them on under **Settings → Extensions**.
+
+### 🖥️ Stays in the background
+
+On desktop, closing the window keeps the app in the tray, and it can launch at login. The sidebar collapses to an icon rail.
 
 ## Platform Support
 
 | Platform | Status |
 | --- | --- |
-| Windows / macOS | Supports the full current feature set, including realtime background sync, system tray, launch on startup, platform self-checks, manual activity reporting, inspiration publishing, and Discord Rich Presence sync |
-| Linux | Supports the full current feature set; Wayland is adapted for GNOME / KDE, and media capture depends on `playerctl` |
-| Android | Supports the full current feature set, with a phone and tablet friendly UI, persistent notifications, manual activity reporting, inspiration publishing, and related platform capabilities |
-| iOS | Not yet fully adapted and is currently not provided as a fully supported platform |
+| Windows / macOS | All features |
+| Linux | All features; Wayland supports GNOME / KDE, media capture needs `playerctl` |
+| Android | Background sync, persistent notification, manual reports, and inspirations, with phone and tablet layouts |
+| iOS | Not fully supported yet |
 
-Android realtime reports sample lock and interactive state on every poll and send `metadata.screen_locked` and `metadata.screen_interactive`. Locked or non-interactive samples contain no foreground app or window title; media follows the existing capture settings. Deploy server support for these fields and screen-only reports before updating the Android client. This does not change the background Service lifecycle or Android power restrictions.
+> On Android, the client reports screen lock and interaction state (`metadata.screen_locked` / `metadata.screen_interactive`) and stops reporting stale apps and window titles while locked. Update the server to a version that accepts these fields before upgrading.
 
-## Installation
+## Quick Start
 
-Download the package for your platform from [Releases](https://github.com/MoYoez/waken-wa-reporter/releases).
+1. Download the package for your platform from [Releases](https://github.com/MoYoez/waken-wa-reporter/releases)
+2. Copy the device integration config from the Waken-Wa dashboard
+3. Open the client and paste it during onboarding (Android can scan a QR code)
+4. Click **Start sync** on **Overview**
+
+> If macOS says the app cannot be opened, run `xattr -c <app path>`.
 
 ## Docs
 
-- Development and build guide: [`docs/development.en.md`](./docs/development.en.md)
-- Configuration and usage guide: [`docs/configuration.en.md`](./docs/configuration.en.md)
-- Linux Wayland foreground bridge notes: [`docs/linux-wayland-foreground-bridge.en.md`](./docs/linux-wayland-foreground-bridge.en.md)
-- Backend error-code and frontend copy mapping notes: [`docs/backend-i18n.en.md`](./docs/backend-i18n.en.md)
+- Configuration and usage: [`docs/configuration.en.md`](./docs/configuration.en.md)
+- Development and builds: [`docs/development.en.md`](./docs/development.en.md)
+- Linux Wayland foreground bridge: [`docs/linux-wayland-foreground-bridge.en.md`](./docs/linux-wayland-foreground-bridge.en.md)
+- Backend error codes and frontend copy mapping: [`docs/backend-i18n.en.md`](./docs/backend-i18n.en.md)
+
+## Development
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+See [**docs/development.en.md**](./docs/development.en.md) for details.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=moyoez%2Fwaken-wa-reporter&type=date&logscale=&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&theme=dark&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
+ </picture>
+</a>
+
+---
 
 ## License
 
-MIT
+Released under the [**MIT License**](LICENSE).

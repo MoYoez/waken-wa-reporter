@@ -3,54 +3,114 @@
   <span>[<a href="./README.md">简体中文</a>]</span>
 </div>
 
-> 把今天做过的事，安静地同步给自己。
+> 🌙 把今天做过的事，安静地同步给自己。
 
 <p align="center">
-  <img src="./src/assets/Logo.png" alt="Waken-Wa Reporter Client" width="96" height="96">
-  <h2 align="center">Waken-Wa Reporter Client</h2>
+  <img src="./src/assets/Logo.png" alt="Waken-Wa Reporter" width="100" height="100">
+  <h2 align="center">Waken-Wa Reporter💫</h2>
   <p align="center">
+    <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=MoYoez/waken-wa-reporter" />
     <img alt="License" src="https://img.shields.io/github/license/MoYoez/waken-wa-reporter" />
+    <img alt="Release" src="https://img.shields.io/github/v/release/MoYoez/waken-wa-reporter" />
     <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/MoYoez/waken-wa-reporter/tauri-ci.yml" />
   </p>
 </p>
 
-适用于 [Waken-Wa](https://github.com/MoYoez/Waken-Wa) 的跨端客户端，基于 `Tauri 2 + Vue 3 + Rust` 构建，提供连接配置、活动上报、后台实时同步、灵感发布、Discord Rich Presence 同步，以及桌面端托盘驻留与开机自启动能力。
+<p align="center">
+  <img src=".github/assets/preview/overview.png" alt="Overview" width="720">
+</p>
 
-当前文档提供简体中文和 English 两个版本；应用界面本身也支持中英文切换。
+✨ [Waken-Wa](https://github.com/MoYoez/waken-wa) 的跨端客户端
 
-## 功能特点
+🎗️ 把正在用的应用、正在听的歌和随手写下的想法，同步到你的 Waken-Wa 主页
 
-1. 图形化接入 Waken-Wa，支持站点地址、Token、设备名、轮询/心跳间隔等配置
-2. 支持导入后台复制的一键接入配置，也可复用本机已有的 `waken-wa-reporter` 配置
-3. 支持手动提交活动状态，并在桌面端持续采集前台应用、窗口标题与媒体信息
-4. 支持查看实时同步日志、最近心跳、最近错误与当前活动快照
-5. 支持灵感内容撰写与发布
-6. 支持 Discord Rich Presence 同步，读取当前客户端的 public feed 活动
-7. 支持中英文界面切换；前端文案即时切换，后端文案重启后生效
-8. 提供平台能力自检、系统托盘驻留与开机自启动等桌面能力
+> 基于 `Tauri 2 + Vue 3 + Rust`，支持 Windows、macOS、Linux 和 Android
+
+## 可以用来做什么？
+
+### 📡 后台自动同步
+
+<p align="center">
+  <img src=".github/assets/preview/logs.png" alt="Sync logs" width="620">
+</p>
+
+自动采集前台应用、窗口标题和正在播放的媒体，按性能模式定时上报。每条上报都能在「同步日志」里看到原始内容，出了问题一眼就能定位。
+
+### ✍️ 灵感随手发
+
+<p align="center">
+  <img src=".github/assets/preview/inspiration.png" alt="Inspiration" width="620">
+</p>
+
+富文本编辑器写下想法，可附带头图和当前状态快照，一键发布到 Waken-Wa。
+
+### ⚙️ 设置一目了然
+
+<p align="center">
+  <img src=".github/assets/preview/settings.png" alt="Settings" width="620">
+</p>
+
+一行一个配置项：连接、上报内容、性能模式都在一页。看不懂的选项点旁边的 `?` 查看说明。
+
+### 🧩 可选扩展
+
+- **AI Agent 状态**：只读统计本机 Claude Code、Codex 等工具的用量，活跃时作为状态上报
+- **Discord 状态**：把公开动态同步到 Discord Rich Presence
+
+两项默认关闭，在「设置 → 扩展」中按需开启。
+
+### 🖥️ 常驻后台
+
+桌面端关闭窗口后驻留托盘，支持开机自启动；侧栏可收起成图标栏，不占地方。
 
 ## 平台支持
 
 | 平台 | 状态 |
 | --- | --- |
-| Windows / macOS | 支持全部当前特性，包括后台实时同步、托盘驻留、开机自启动、平台自检、手动活动上报、灵感发布与 Discord Rich Presence 同步 |
-| Linux | 支持全部当前特性；Wayland 已适配 GNOME / KDE，媒体信息采集依赖 `playerctl` |
-| Android | 支持除 iOS 外的全部当前特性，提供手机与平板自适应 UI，并支持常驻通知、手动活动上报、灵感发布与相关平台能力 |
-| iOS | 暂未完整适配，当前不作为完整支持平台提供 |
+| Windows / macOS | 支持全部功能 |
+| Linux | 支持全部功能；Wayland 已适配 GNOME / KDE，媒体采集依赖 `playerctl` |
+| Android | 支持后台同步、常驻通知、手动上报和灵感发布，手机与平板自适应 |
+| iOS | 暂未完整适配 |
 
-Android 实时上报会在每次轮询中采集锁屏与交互状态，通过 `metadata.screen_locked` 和 `metadata.screen_interactive` 发送。锁屏或非交互时不再上报旧应用和窗口标题；媒体仍按设置采集。升级 Android 客户端前，请先部署支持这两个字段及空应用状态上报的服务端。此能力不改变后台 Service 的生命周期与系统省电限制。
+> Android 端会上报锁屏与交互状态（`metadata.screen_locked` / `metadata.screen_interactive`），锁屏时不再上报旧的应用和窗口标题。升级前请先更新到支持这两个字段的服务端。
 
-## 安装
+## 快速开始
 
-请直接前往 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) 下载对应平台的安装包或构建产物。
+1. 前往 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) 下载对应平台的安装包
+2. 在 Waken-Wa 后台复制设备的接入配置
+3. 打开客户端，在引导中粘贴导入（Android 可扫码）
+4. 在「概览」点击「开始同步」
+
+> macOS 若提示「应用无法打开」，可执行 `xattr -c <应用路径>`
 
 ## 文档
 
-- 开发与构建说明：[`docs/development.md`](./docs/development.md)
-- 配置与使用说明：[`docs/configuration.md`](./docs/configuration.md)
-- Linux Wayland 前台窗口桥接说明：[`docs/linux-wayland-foreground-bridge.md`](./docs/linux-wayland-foreground-bridge.md)
-- 后端错误码与前端文案映射建议：[`docs/backend-i18n.md`](./docs/backend-i18n.md)
+- 配置与使用：[`docs/configuration.md`](./docs/configuration.md)
+- 开发与构建：[`docs/development.md`](./docs/development.md)
+- Linux Wayland 前台窗口桥接：[`docs/linux-wayland-foreground-bridge.md`](./docs/linux-wayland-foreground-bridge.md)
+- 后端错误码与前端文案映射：[`docs/backend-i18n.md`](./docs/backend-i18n.md)
+
+## 开发
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+更多说明见 [**docs/development.md**](./docs/development.md)
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=moyoez%2Fwaken-wa-reporter&type=date&logscale=&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&theme=dark&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
+ </picture>
+</a>
+
+---
 
 ## License
 
-MIT
+本项目以 [**MIT License**](LICENSE) 授权发布。
