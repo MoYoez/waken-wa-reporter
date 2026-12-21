@@ -28,7 +28,7 @@ After setup, the main areas are:
 
 On desktop, the sidebar collapses to an icon rail; hover an icon to see the page name.
 
-![Current overview](../.github/assets/preview/overview.png)
+![Current overview](../.github/assets/preview/overview-current.png)
 
 ## Realtime Background Sync
 

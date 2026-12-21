@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/preview/overview.png" alt="Overview" width="720">
+  <img src=".github/assets/preview/overview-current.png" alt="Overview" width="720">
 </p>
 
 ✨ The cross-platform client for [Waken-Wa](https://github.com/MoYoez/waken-wa).

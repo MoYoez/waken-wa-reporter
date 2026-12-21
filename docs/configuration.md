@@ -28,7 +28,7 @@
 
 桌面端侧栏可收起为图标栏，悬停图标显示页面名称。
 
-![新版概览页](../.github/assets/preview/overview.png)
+![新版概览页](../.github/assets/preview/overview-current.png)
 
 ## 后台实时同步
 
