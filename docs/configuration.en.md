@@ -28,6 +28,8 @@ After setup, the main areas are:
 
 On desktop, the sidebar collapses to an icon rail; hover an icon to see the page name.
 
+![Current overview](../.github/assets/preview/overview.png)
+
 ## Realtime Background Sync
 
 Background sync can be enabled in Settings. The client periodically captures the current foreground app and, on supported platforms, adds media info before sending activity data to:

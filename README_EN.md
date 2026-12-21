@@ -64,6 +64,10 @@ See [`docs/plugins.en.md`](./docs/plugins.en.md) for the complete capability lis
 
 Plugins are off by default. Turn them on under **Settings → Extensions**.
 
+<p align="center">
+  <img src="docs/assets/plugin-card-editor.png" alt="Plugin card editor" width="720">
+</p>
+
 ### 🖥️ Stays in the background
 
 On desktop, closing the window keeps the app in the tray, and it can launch at login. The sidebar collapses to an icon rail.

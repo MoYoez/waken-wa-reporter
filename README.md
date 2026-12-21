@@ -64,6 +64,10 @@
 
 插件默认关闭，在「设置 → 扩展」中按需开启。
 
+<p align="center">
+  <img src="docs/assets/plugin-card-editor.png" alt="Plugin card editor" width="720">
+</p>
+
 ### 🖥️ 常驻后台
 
 桌面端关闭窗口后驻留托盘，支持开机自启动；侧栏可收起成图标栏，不占地方。

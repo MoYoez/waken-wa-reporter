@@ -331,6 +331,16 @@ A plugin writes its own data under `metadata.plugins.<plugin id>`, not at the to
 - A plugin package can provide a default shared style in `plugin.yaml` under `site.card_css`. The site creates an immutable `plugin-default` shared variant when it first receives the style. Editing and saving it creates a site override, while device-specific variants take precedence and the original package default stays intact.
 - The site admin can set a display priority for each plugin card. Lower numbers appear first, ties use stable plugin id order, and older registrations use `100`.
 
+The plugin card editor looks like this:
+
+![Plugin card editor](assets/plugin-card-editor.png)
+
+The preview supports both card-style rows and native-looking rows:
+
+![Plugin card preview](assets/plugin-card-preview.png)
+
+![Native status row preview](assets/plugin-card-native-row.png)
+
 ## Customizing the interface
 
 UI files load only while the plugin is enabled and the saved master switch is on, and they reload whenever the plugin folder changes.
