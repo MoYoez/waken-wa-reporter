@@ -50,6 +50,18 @@ Needs Discord desktop running and an app created in the [Discord Developer Porta
 
 **Settings**: Application ID, show window title.
 
+## Example plugins: site cards
+
+The three plugins in [`examples/`](examples/) show how to put your own card on a Waken-Wa site (`metadata.plugins.<plugin id>.display`; see [`docs/plugins.en.md`](../docs/plugins.en.md#showing-up-on-the-site)). They are not published with releases; build them when you need them. A card shows once the site supports plugin cards and the owner registers the plugin on the admin Plugin cards tab, where each card can get its own CSS.
+
+| Plugin | Capabilities used | Card |
+| --- | --- | --- |
+| [Coding card](examples/coding-card) `coding-card` | `transform` rewrites the window title, `metadata` attaches the card, plugin memory counts today's time | The language, project and today's coding time; by default the reported title becomes "project - editor", so file names stay on this machine |
+| [Meeting card](examples/meeting-card) `meeting-card` | `transform` rewrites the status, `metadata` attaches the card | While Zoom, Teams, Tencent Meeting and the like are in front, the status becomes "In a meeting" without the meeting title, and the card shows how long it has been going |
+| [Weather card](examples/weather-card) `weather-card` | Network access through `allowed_hosts`, cached results | The current weather for the configured place (Open-Meteo); a failed fetch keeps the last card and never blocks reports |
+
+All three send a card only when `server.pluginDisplay` is present, so older sites are unaffected. After building, put `plugin.yaml` and `target/wasm32-wasip1/release/<name>.wasm` (renamed to `plugin.wasm`) in one folder, then under Settings → Extensions → Plugins click **Open plugin folder**, drop the folder in, and turn the plugin on in the list to confirm its permissions; or zip the folder contents and install the zip with the file button.
+
 ## Building
 
 Requires Rust and the `wasm32-wasip1` target:

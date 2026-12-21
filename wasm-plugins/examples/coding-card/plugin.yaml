@@ -1,0 +1,31 @@
+id: coding-card
+name:
+  zh-CN: 代码卡（示例）
+  en-US: Coding card (example)
+version: 1.0.0
+description:
+  zh-CN: 前台是编辑器时，在网站上显示正在写的语言和项目，以及今天写代码的时长；默认把上报的窗口标题改成「项目 - 编辑器」，文件名留在本机。需要站点支持插件卡片，并在后台「插件卡片」里注册。
+  en-US: While an editor is in front, shows the language and project you are working on and today's coding time on the site; by default the reported window title becomes "project - editor", so file names stay on this machine. The site must support plugin cards and have this plugin registered on its Plugin cards tab.
+entry: plugin.wasm
+hooks:
+  - transform
+  - metadata
+settings:
+  - key: hide_file_name
+    type: toggle
+    label:
+      zh-CN: 隐藏文件名
+      en-US: Hide file names
+    help:
+      zh-CN: 编辑器在前台时，上报的窗口标题只保留项目名和编辑器。
+      en-US: While an editor is in front, the reported window title keeps only the project and the editor.
+    default: true
+  - key: show_project
+    type: toggle
+    label:
+      zh-CN: 显示项目名
+      en-US: Show project name
+    help:
+      zh-CN: 从窗口标题里取出的项目名会显示在卡片上；关闭后只显示语言和时长。
+      en-US: The project name taken from the window title shows on the card; when off, only the language and time show.
+    default: true

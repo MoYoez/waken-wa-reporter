@@ -52,6 +52,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "coding-card"
+version = "1.0.0"
+dependencies = [
+ "extism-pdk",
+ "serde_json",
+]
+
+[[package]]
 name = "discord-status"
 version = "1.0.0"
 dependencies = [
@@ -190,6 +198,14 @@ dependencies = [
  "proc-macro-utils",
  "proc-macro2",
  "quote",
+]
+
+[[package]]
+name = "meeting-card"
+version = "1.0.0"
+dependencies = [
+ "extism-pdk",
+ "serde_json",
 ]
 
 [[package]]
@@ -393,6 +409,14 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "weather-card"
+version = "1.0.0"
+dependencies = [
+ "extism-pdk",
+ "serde_json",
+]
 
 [[package]]
 name = "winnow"

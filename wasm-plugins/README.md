@@ -50,6 +50,18 @@ Waken-Wa Reporter 的官方 WASM 插件，单独发布在 [Releases](https://git
 
 **设置**：Application ID、显示窗口标题。
 
+## 示例插件：网站卡片
+
+[`examples/`](examples/) 里的三个插件演示怎样在 Waken-Wa 网站上显示自己的卡片（`metadata.plugins.<插件 id>.display`，见 [`docs/plugins.md`](../docs/plugins.md#在网站上显示)）。它们不随 Release 发布，需要时自己构建。站点要支持插件卡片，并在后台「插件卡片」里注册对应插件后才会显示；卡片样式可以在那里单独写 CSS。
+
+| 插件 | 用到的能力 | 卡片 |
+| --- | --- | --- |
+| [代码卡](examples/coding-card) `coding-card` | `transform` 改写窗口标题，`metadata` 附加卡片，插件内存记录今日时长 | 正在写的语言、项目和今日时长；默认把上报的标题改成「项目 - 编辑器」，文件名留在本机 |
+| [会议卡](examples/meeting-card) `meeting-card` | `transform` 改写状态，`metadata` 附加卡片 | Zoom、Teams、腾讯会议等在前台时，状态改为「会议中」，不上报会议标题，卡片显示已开多久 |
+| [天气卡](examples/weather-card) `weather-card` | `allowed_hosts` 联网，结果缓存 | 设置地点的当前天气（Open-Meteo）；获取失败时保留上一次的卡片，不影响上报 |
+
+三个插件都只在 `server.pluginDisplay` 存在时才发卡片，旧版站点不受影响。构建后把 `plugin.yaml` 和 `target/wasm32-wasip1/release/<名称>.wasm`（改名为 `plugin.wasm`）放进同一个文件夹，在「设置 → 扩展 → 插件」里点「打开插件目录」把文件夹放进去，再在列表里打开开关并确认权限；也可以把文件夹里的内容打成 zip，用文件按钮安装。
+
 ## 构建
 
 需要 Rust 和 `wasm32-wasip1` 目标：

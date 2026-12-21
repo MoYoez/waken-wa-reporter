@@ -1,0 +1,12 @@
+[package]
+name = "weather-card"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+extism-pdk = { workspace = true }
+serde_json = { workspace = true }

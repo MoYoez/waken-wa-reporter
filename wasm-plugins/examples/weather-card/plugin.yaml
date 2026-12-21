@@ -1,0 +1,44 @@
+id: weather-card
+name:
+  zh-CN: 天气卡（示例）
+  en-US: Weather card (example)
+version: 1.0.0
+description:
+  zh-CN: 从 Open-Meteo 获取设置地点的当前天气，显示在网站上。只访问 api.open-meteo.com，按刷新间隔缓存。需要站点支持插件卡片，并在后台「插件卡片」里注册。
+  en-US: Fetches the current weather for the configured place from Open-Meteo and shows it on the site. Only api.open-meteo.com is reached, and results are cached for the refresh interval. The site must support plugin cards and have this plugin registered on its Plugin cards tab.
+entry: plugin.wasm
+hooks:
+  - metadata
+allowed_hosts:
+  - api.open-meteo.com
+settings:
+  - key: city
+    type: text
+    label:
+      zh-CN: 地点名称
+      en-US: Place name
+    help:
+      zh-CN: 显示在卡片上的名称，例如「上海」。
+      en-US: The name shown on the card, such as "Shanghai".
+    default: 上海
+  - key: latitude
+    type: text
+    label:
+      zh-CN: 纬度
+      en-US: Latitude
+    default: "31.23"
+  - key: longitude
+    type: text
+    label:
+      zh-CN: 经度
+      en-US: Longitude
+    default: "121.47"
+  - key: refresh_minutes
+    type: number
+    label:
+      zh-CN: 刷新间隔（分钟）
+      en-US: Refresh interval (minutes)
+    help:
+      zh-CN: 最少 5 分钟。
+      en-US: At least 5 minutes.
+    default: 15

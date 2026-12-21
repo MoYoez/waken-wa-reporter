@@ -1,5 +1,11 @@
 [workspace]
-members = ["ai-agent-status", "discord-status"]
+members = [
+  "ai-agent-status",
+  "discord-status",
+  "examples/coding-card",
+  "examples/meeting-card",
+  "examples/weather-card",
+]
 resolver = "2"
 
 [workspace.dependencies]
