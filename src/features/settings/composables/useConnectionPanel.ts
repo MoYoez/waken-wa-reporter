@@ -9,6 +9,7 @@ import {
   validateConfig,
 } from "@/lib/api";
 import { readDevicePlatform } from "@/lib/deviceInfo";
+import { useBrowserAuthorization } from "@/features/settings/composables/useBrowserAuthorization";
 import { createNotifier } from "@/lib/notify";
 import type { ClientCapabilities, ClientConfig, DeviceType } from "@/types";
 
@@ -61,14 +62,30 @@ export function useConnectionPanel(
     return reportEndpoint.replace(/\/api\/activity\/?$/i, "").replace(/\/$/, "");
   }
 
+  // On Android, use inferred mobile device type even if reporter is supported
+  async function resolveDeviceType(): Promise<DeviceType> {
+    const platform = await readDevicePlatform();
+    return reporterSupported.value && platform !== "android" ? "desktop" : inferMobileDeviceType();
+  }
+
+  const authorization = useBrowserAuthorization({
+    config: () => props.modelValue,
+    deviceType: resolveDeviceType,
+    onConnected: async (update) => {
+      callbacks.onUpdateModelValue({ ...props.modelValue, ...update, deviceType: await resolveDeviceType() });
+      const message = t("connectionPanel.authorize.connected", { device: update.device });
+      callbacks.onImported(message);
+      notify({ severity: "success", summary: message, detail: update.baseUrl, life: 3000 });
+    },
+    onFailed: (message) => {
+      notify({ severity: "error", summary: t("connectionPanel.authorize.failed"), detail: message, life: 4000 });
+    },
+  });
+
   async function importConfig() {
     try {
       const parsed = await parseImportedIntegrationConfig(importPayload.text);
-      // On Android, use inferred mobile device type even if reporter is supported
-      const platform = await readDevicePlatform();
-      const deviceType = (reporterSupported.value && platform !== "android")
-        ? "desktop"
-        : inferMobileDeviceType();
+      const deviceType = await resolveDeviceType();
       callbacks.onUpdateModelValue({
         ...props.modelValue,
         baseUrl: toBaseUrl(parsed.reportEndpoint) ?? props.modelValue.baseUrl,
@@ -129,6 +146,7 @@ export function useConnectionPanel(
   }
 
   return {
+    authorization,
     cancelImportConfigQrScan,
     currentGeneratedHashKey,
     importConfig,

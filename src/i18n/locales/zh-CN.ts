@@ -347,6 +347,21 @@ const zhCN = {
     none: "暂无",
   },
   connectionPanel: {
+    authorize: {
+      title: "浏览器授权",
+      help: "填好站点地址和设备名称后点「授权」，在打开的网页里登录后台并批准。批准后会自动填好 Token，并为这台设备创建专用凭据。",
+      start: "授权",
+      cancel: "取消",
+      codeLabel: "确认码",
+      waiting: "已在浏览器打开授权页，确认码一致后点「批准」。",
+      connected: "已通过浏览器授权连接 {device}",
+      missingFields: "先填写站点地址和设备名称",
+      denied: "授权被拒绝",
+      expired: "授权已过期，请重新发起",
+      used: "这个授权已经用过，请重新发起",
+      invalid: "站点不认识这个授权，请重新发起",
+      failed: "授权失败",
+    },
     title: "连接",
     performance: {
       label: "性能模式",

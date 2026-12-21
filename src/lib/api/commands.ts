@@ -63,6 +63,37 @@ export async function probeConnectivity(
   return invokeApi("probe_connectivity", { config });
 }
 
+export interface ReporterAuthorizationStart {
+  requestCode: string;
+  userCode: string;
+  authorizeUrl: string;
+  expiresAt: string;
+  interval: number;
+}
+
+export interface ReporterAuthorizationExchange {
+  status: "pending" | "approved";
+  apiKey?: string;
+  endpoint?: string;
+  deviceName?: string;
+  generatedHashKey?: string;
+}
+
+export async function startReporterAuthorization(
+  config: ClientConfig,
+  deviceType: string,
+  clientName: string,
+): Promise<ApiResult<ReporterAuthorizationStart>> {
+  return invokeApi("start_reporter_authorization", { config, deviceType, clientName });
+}
+
+export async function exchangeReporterAuthorization(
+  config: ClientConfig,
+  requestCode: string,
+): Promise<ApiResult<ReporterAuthorizationExchange>> {
+  return invokeApi("exchange_reporter_authorization", { config, requestCode });
+}
+
 export async function createInspirationEntry(
   config: ClientConfig,
   input: InspirationEntryCreateInput,

@@ -9,9 +9,12 @@
 
 On first launch, the app walks through onboarding. You can:
 
+- Fill in the site URL and device name, then click Browser authorization. Sign in on the page that opens and approve; the site creates a token just for this device and fills it in
 - Enter the site URL, API token, device name, and related settings manually
 - Paste the quick-connect payload copied from the backend in Base64 or JSON form
 - Import an existing local `waken-wa-reporter` config
+
+During browser authorization the app and the page show the same confirmation code; approve only when they match. A request stays valid for 10 minutes; after a denial or expiry, click again. To disconnect, revoke the token on the API Token page. This needs a Waken-Wa server with the `/api/reporter/oauth/*` endpoints.
 
 After setup, the main areas are:
 

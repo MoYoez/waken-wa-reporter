@@ -101,6 +101,47 @@ pub async fn probe_connectivity(config: ClientConfig) -> Result<ApiResult<Value>
     Ok(result)
 }
 
+/// Starts a browser authorization; the site answers with a request code, a user code and an approval URL.
+pub async fn start_reporter_authorization(
+    config: ClientConfig,
+    device_type: String,
+    client_name: String,
+) -> Result<ApiResult<Value>, String> {
+    let body = json!({
+        "deviceName": config.device.trim(),
+        "generatedHashKey": config.generated_hash_key.trim(),
+        "deviceType": device_type,
+        "clientName": client_name,
+    });
+    Ok(request_json(
+        &config.base_url,
+        "/api/reporter/oauth/authorize",
+        None,
+        config.use_system_proxy,
+        &config.proxy_url,
+        reqwest::Method::POST,
+        Some(body),
+    )
+    .await)
+}
+
+/// Polls a browser authorization; returns the API key once it has been approved.
+pub async fn exchange_reporter_authorization(
+    config: ClientConfig,
+    request_code: String,
+) -> Result<ApiResult<Value>, String> {
+    Ok(request_json(
+        &config.base_url,
+        "/api/reporter/oauth/exchange",
+        None,
+        config.use_system_proxy,
+        &config.proxy_url,
+        reqwest::Method::POST,
+        Some(json!({ "requestCode": request_code })),
+    )
+    .await)
+}
+
 pub async fn create_inspiration_entry(
     config: ClientConfig,
     input: InspirationEntryCreateInput,

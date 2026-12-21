@@ -238,6 +238,23 @@ pub async fn probe_connectivity(config: ClientConfig) -> Result<ApiResult<Value>
 }
 
 #[tauri::command]
+pub async fn start_reporter_authorization(
+    config: ClientConfig,
+    device_type: String,
+    client_name: String,
+) -> Result<ApiResult<Value>, String> {
+    http::start_reporter_authorization(config, device_type, client_name).await
+}
+
+#[tauri::command]
+pub async fn exchange_reporter_authorization(
+    config: ClientConfig,
+    request_code: String,
+) -> Result<ApiResult<Value>, String> {
+    http::exchange_reporter_authorization(config, request_code).await
+}
+
+#[tauri::command]
 pub async fn create_inspiration_entry(
     config: ClientConfig,
     input: InspirationEntryCreateInput,

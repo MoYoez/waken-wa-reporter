@@ -347,6 +347,21 @@ const enUS = {
     none: "None",
   },
   connectionPanel: {
+    authorize: {
+      title: "Browser authorization",
+      help: "Fill in the site address and device name, then click Authorize. Sign in on the page that opens and approve; the token is filled in and the site creates credentials just for this device.",
+      start: "Authorize",
+      cancel: "Cancel",
+      codeLabel: "Confirmation code",
+      waiting: "The authorization page is open in your browser. Approve it when the code matches.",
+      connected: "Connected {device} through browser authorization",
+      missingFields: "Fill in the site address and device name first",
+      denied: "Authorization was denied",
+      expired: "Authorization expired, please start again",
+      used: "This authorization was already used, please start again",
+      invalid: "The site does not recognize this authorization, please start again",
+      failed: "Authorization failed",
+    },
     title: "Connection",
     performance: {
       label: "Performance",

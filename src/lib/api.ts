@@ -10,6 +10,8 @@ export {
   openAndroidReporterNotificationSettings,
   parseImportedIntegrationConfig,
   probeConnectivity,
+  startReporterAuthorization,
+  exchangeReporterAuthorization,
   cancelImportQrCodeScan,
   requestAndroidNotificationAccess,
   requestAndroidUsageAccess,

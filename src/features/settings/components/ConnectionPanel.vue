@@ -7,6 +7,7 @@ import { ChevronRight } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
 import HelpTip from "@/app/components/HelpTip.vue";
+import ConnectionAuthorizeSection from "@/features/settings/components/ConnectionAuthorizeSection.vue";
 import ConnectionImportSection from "@/features/settings/components/ConnectionImportSection.vue";
 import { useConnectionPanel } from "@/features/settings/composables/useConnectionPanel";
 import type { ClientCapabilities, ClientConfig } from "@/types";
@@ -26,6 +27,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const {
+  authorization,
   currentGeneratedHashKey,
   importConfig,
   importPayload,
@@ -69,6 +71,12 @@ const {
           @update:model-value="updateField('baseUrl', $event ?? '')"
         />
       </div>
+      <ConnectionAuthorizeSection
+        :user-code="authorization.userCode.value"
+        :starting="authorization.starting.value"
+        @start="authorization.start"
+        @cancel="authorization.cancel"
+      />
       <div class="setting-row setting-row--field">
         <div class="setting-copy"><span>{{ t("connectionPanel.fields.apiToken") }}</span></div>
         <Password
