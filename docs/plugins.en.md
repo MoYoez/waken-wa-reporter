@@ -210,9 +210,12 @@ These run only during background sync and work on the captured foreground state.
   "process_name": "WeChat.exe",
   "process_title": "Alice",
   "screen_locked": false,
-  "screen_interactive": true
+  "screen_interactive": true,
+  "server": { "pluginNamespace": "plugins", "pluginDisplay": { "maxRows": 3, "…": "…" } }
 }
 ```
+
+`server` holds the capabilities the site declares in `/api/activity/verify`, read once when background sync starts; older sites do not declare any, and it is `null`. Plugins can use it to decide what to send; see "Showing up on the site" below.
 
 | Hook | Output |
 | --- | --- |
@@ -284,6 +287,29 @@ Its output is ignored.
 `result` is the server's JSON response (raw text if it is not JSON, `null` on failure). For a device pending approval (HTTP 202), `ok` is `false` and `error` holds the message. Actions cancelled by `before_action` do not trigger `after_action`.
 
 ---
+
+### Showing up on the site
+
+A plugin writes its own data under `metadata.plugins.<plugin id>`, not at the top level of `metadata`. Its `display` holds the rows visitors may see:
+
+```json
+{
+  "plugins": {
+    "demo-weather": {
+      "display": {
+        "card": "weather",
+        "rows": [{ "icon": "sun", "text": "Shanghai, sunny, 23°C", "detail": "Humidity 41%", "url": "https://…" }]
+      },
+      "temperature": 23
+    }
+  }
+}
+```
+
+- At most 3 rows. `text` is required, `detail` and `url` are optional; the length limits and the Lucide icon names allowed are in `server.pluginDisplay`, and `url` must be https. Everything shows as plain text.
+- `card` is an optional card name the site owner can target in CSS.
+- Until the site owner registers the plugin on the Waken-Wa admin **Plugin cards** tab, visitors see nothing under `plugins`. Once registered, the rows show on the homepage status and the SVG status card, other fields can be made public one by one, and the owner can write CSS for this card alone.
+- Send `display` only when `server.pluginDisplay` is present; older sites do not understand it. The AI agent status plugin does this: older sites get `aiAgent` only, newer ones also get the card.
 
 ## Customizing the interface
 

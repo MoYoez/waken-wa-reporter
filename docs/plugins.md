@@ -210,9 +210,12 @@ settings:
   "process_name": "WeChat.exe",
   "process_title": "张三",
   "screen_locked": false,
-  "screen_interactive": true
+  "screen_interactive": true,
+  "server": { "pluginNamespace": "plugins", "pluginDisplay": { "maxRows": 3, "…": "…" } }
 }
 ```
+
+`server` 是站点在 `/api/activity/verify` 里声明的能力，后台同步开始时读取一次；旧版站点不声明，这时为 `null`。插件可以据此决定发哪些字段，见下方「在网站上显示」。
 
 | Hook | 输出 |
 | --- | --- |
@@ -284,6 +287,29 @@ settings:
 `result` 是服务器返回的 JSON（不是 JSON 时为原始文本，失败时为 `null`）。设备待审核（HTTP 202）时 `ok` 为 `false`，`error` 为提示文字。被 `before_action` 取消的动作不会触发 `after_action`。
 
 ---
+
+### 在网站上显示
+
+插件自己的数据写在 `metadata.plugins.<插件 id>` 下，不要直接写在 `metadata` 顶层。其中 `display` 是给访客看的展示行：
+
+```json
+{
+  "plugins": {
+    "demo-weather": {
+      "display": {
+        "card": "weather",
+        "rows": [{ "icon": "sun", "text": "上海 晴 23°C", "detail": "湿度 41%", "url": "https://…" }]
+      },
+      "temperature": 23
+    }
+  }
+}
+```
+
+- 最多 3 行。`text` 必填，`detail` 和 `url` 可选；长度上限、可用的 Lucide 图标名都在 `server.pluginDisplay` 里，`url` 只能是 https。全部按纯文本显示。
+- `card` 是卡片名，可选，站长写 CSS 时可以按它区分。
+- 站长在 Waken-Wa 后台「插件卡片」里注册这个插件之前，访客看不到 `plugins` 里的任何内容。注册后，展示行会显示在首页状态和 SVG 状态卡上，其他字段可以逐个设为公开，站长还能给这张卡片单独写 CSS。
+- 只在 `server.pluginDisplay` 存在时才发 `display`，旧站点不认识它。AI Agent 状态插件就是这样做的：旧站点只收到 `aiAgent`，新站点同时收到卡片。
 
 ## 界面定制
 

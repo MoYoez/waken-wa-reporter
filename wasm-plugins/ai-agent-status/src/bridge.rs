@@ -38,6 +38,8 @@ pub struct AiAgentStatusPreview {
 pub struct AiAgentOverlay {
     pub preview: AiAgentStatusPreview,
     pub metadata_value: Value,
+    /// Display rows for servers with plugin cards (metadata.plugins.<id>.display).
+    pub display: Value,
 }
 
 const PERSONAS: [(&str, &str, &str); 8] = [
@@ -976,9 +978,31 @@ fn format_overlay(
         "magpieOnline": magpie.online,
         "sanitized": true,
     });
+    let mood_label = match (is_en, mood) {
+        (true, "idle") => "napping",
+        (true, "exhausted") => "low on quota",
+        (true, "feasting") => "feasting",
+        (true, _) => "working",
+        (false, "idle") => "打盹中",
+        (false, "exhausted") => "余粮告急",
+        (false, "feasting") => "狂炫中",
+        (false, _) => "工作中",
+    };
+    let sources = labels.replace('+', " + ");
+    let detail = match (is_en, sources.is_empty()) {
+        (true, true) => format!("{count} today, {turns} turns"),
+        (true, false) => format!("{count} today, {turns} turns, {sources}"),
+        (false, true) => format!("今日 {count}，{turns} 轮"),
+        (false, false) => format!("今日 {count}，{turns} 轮，{sources}"),
+    };
+    let display = json!({
+        "card": "agent",
+        "rows": [{ "icon": "bot", "text": format!("{} {mood_label}", if is_en { en } else { zh }), "detail": detail }],
+    });
     AiAgentOverlay {
         preview,
         metadata_value,
+        display,
     }
 }
 

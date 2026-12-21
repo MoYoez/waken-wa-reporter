@@ -214,6 +214,29 @@ fn normalize_media_source(value: &str) -> String {
     value.trim().to_ascii_lowercase()
 }
 
+/// What the server supports, from `data.capabilities` of /api/activity/verify. Older servers
+/// do not send it; plugins then get `server: null`. Only desktop builds run plugins.
+#[cfg_attr(not(desktop), allow(dead_code))]
+pub(super) fn fetch_server_capabilities(client: &Client, config: &ClientConfig) -> Option<Value> {
+    let url = format!(
+        "{}/api/activity/verify",
+        config.base_url.trim_end_matches('/')
+    );
+    let body = json!({
+        "generatedHashKey": config.generated_hash_key.trim(),
+        "device": effective_device_name(&config.device),
+        "deviceType": config.device_type.trim(),
+    });
+    let response = client
+        .post(url)
+        .header(AUTHORIZATION, format!("Bearer {}", config.api_token.trim()))
+        .json(&body)
+        .send()
+        .ok()?;
+    let payload: Value = response.json().ok()?;
+    payload.get("data")?.get("capabilities").cloned()
+}
+
 pub(super) fn post_activity_blocking(
     client: &Client,
     config: &ClientConfig,

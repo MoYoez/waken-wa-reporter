@@ -3,7 +3,8 @@
 //!
 //! - `provide` (every `interval_ms`) collects usage, replaces the foreground
 //!   status while an agent is active, and pushes a `preview` event to the UI
-//! - `metadata` attaches the sanitized usage as `aiAgent`
+//! - `metadata` attaches the sanitized usage as `aiAgent`, plus a plugin card
+//!   (`plugins.ai-agent-status.display`) when the server declares plugin display support
 //! - `on_message` answers `preview` requests from `ui/settings.js`
 
 mod bridge;
@@ -63,7 +64,19 @@ pub fn metadata(Json(sample): Json<Value>) -> FnResult<Json<Value>> {
     let active = last
         .as_ref()
         .filter(|overlay| overlay.preview.active && !screen_away(&sample));
+    // Older servers know only `aiAgent`; newer ones also render the card once it is registered.
+    let supports_cards = sample["server"]["pluginDisplay"].is_object();
     Ok(Json(match active {
+        Some(overlay) if supports_cards => json!({
+            "aiAgent": overlay.metadata_value,
+            "plugins": {
+                "ai-agent-status": {
+                    "display": overlay.display,
+                    "todayTokens": overlay.preview.today_tokens,
+                    "todayTurns": overlay.preview.today_turns,
+                }
+            }
+        }),
         Some(overlay) => json!({ "aiAgent": overlay.metadata_value }),
         None => Value::Null,
     }))

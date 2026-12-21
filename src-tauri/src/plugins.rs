@@ -352,6 +352,15 @@ pub struct PluginHost {
 }
 
 static HOST: OnceLock<Arc<PluginHost>> = OnceLock::new();
+/// The connected server's capabilities, passed to sampling hooks as `server`.
+static SERVER_CAPABILITIES: RwLock<Option<Value>> = RwLock::new(None);
+
+/// Set when the reporter connects; `None` for servers that do not declare capabilities.
+pub fn set_server_capabilities(capabilities: Option<Value>) {
+    *SERVER_CAPABILITIES
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = capabilities;
+}
 
 /// Creates the plugin directory, loads plugins, and starts the hot-reload watcher.
 pub fn init(app: &AppHandle) -> Result<(), String> {
@@ -663,11 +672,16 @@ fn validate_value(spec: &SettingSpec, value: &Value) -> Result<(), String> {
 }
 
 fn activity_input(snapshot: &ForegroundSnapshot) -> Value {
+    let server = SERVER_CAPABILITIES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
     json!({
         "process_name": snapshot.process_name,
         "process_title": snapshot.process_title,
         "screen_locked": snapshot.screen_locked,
         "screen_interactive": snapshot.screen_interactive,
+        "server": server,
     })
 }
 

@@ -32,8 +32,8 @@ use crate::{
 use logging::{build_log_detail, fallback_text, localized_text, LogTextSpec};
 use messages::reporter_worker_stopping;
 use payload::{
-    build_http_client, build_payload, parse_reporter_metadata, post_activity_blocking,
-    validate_reporter_config, PostActivityResult,
+    build_http_client, build_payload, fetch_server_capabilities, parse_reporter_metadata,
+    post_activity_blocking, validate_reporter_config, PostActivityResult,
 };
 
 const MAX_LOGS: usize = 120;
@@ -353,6 +353,11 @@ fn run_reporter_loop(
             return;
         }
     };
+
+    #[cfg(desktop)]
+    if config.plugins_enabled {
+        crate::plugins::set_server_capabilities(fetch_server_capabilities(&client, &config));
+    }
 
     let metadata = match parse_reporter_metadata(&config.reporter_metadata_json, locale) {
         Ok(value) => value,
