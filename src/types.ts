@@ -328,6 +328,8 @@ export interface PluginInfo {
   id: string;
   name: PluginText;
   version: string;
+  forceRewrite: boolean;
+  siteCss: boolean;
   description: PluginText | null;
   hooks: PluginHook[];
   permissions: PluginPermission[];

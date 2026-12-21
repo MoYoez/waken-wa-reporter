@@ -8,6 +8,7 @@
 <p align="center">
   <img src="./src/assets/Logo.png" alt="Waken-Wa Reporter" width="100" height="100">
   <h2 align="center">Waken-Wa Reporter💫</h2>
+  <p align="center">v1.0.0</p>
   <p align="center">
     <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=MoYoez/waken-wa-reporter" />
     <img alt="License" src="https://img.shields.io/github/license/MoYoez/waken-wa-reporter" />
@@ -54,10 +55,12 @@
 
 ### 🧩 可选扩展
 
-安装 WASM 插件来改写、拦截或转发上报，还能定制界面。插件在沙箱里运行，安装前会列出权限请你确认，修改后自动热重载。官方提供两个插件：
+安装 WASM 插件来处理采样、改写或接管动作、访问声明的文件和网络、连接本机 IPC，并定制客户端界面。插件在沙箱里运行，安装前会列出权限请你确认，修改后自动热重载。插件还可以用 `force_rewrite` 独立改写原生状态，用 `site.card_css` 给 Waken-Wa 卡片提供默认共享样式，后台可继续按设备覆盖。
 
 - **AI Agent 状态**：只读统计本机 Claude Code、Codex、Whale 的用量，活跃时作为状态上报
 - **Discord 状态**：把每次上报的应用和窗口同步到 Discord 个人状态
+
+完整能力和开发示例见 [`docs/plugins.md`](./docs/plugins.md)。
 
 插件默认关闭，在「设置 → 扩展」中按需开启。
 

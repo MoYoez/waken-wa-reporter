@@ -57,7 +57,7 @@ The three plugins in [`examples/`](examples/) show how to put your own card on a
 | Plugin | Capabilities used | Card |
 | --- | --- | --- |
 | [Coding card](examples/coding-card) `coding-card` | `transform` rewrites the window title, `metadata` attaches the card, plugin memory counts today's time | The language, project and today's coding time; by default the reported title becomes "project - editor", so file names stay on this machine |
-| [Meeting card](examples/meeting-card) `meeting-card` | `transform` rewrites the status, `metadata` attaches the card | While Zoom, Teams, Tencent Meeting and the like are in front, the status becomes "In a meeting" without the meeting title, and the card shows how long it has been going |
+| [Meeting card](examples/meeting-card) `meeting-card` | `force_rewrite` + `transform` rewrites the status, `metadata` attaches the card | While Zoom, Teams, Tencent Meeting and the like are in front, the status becomes "In a meeting" without the meeting title, and the rewrite is independent of the reporter's ordinary reporting switches |
 | [Weather card](examples/weather-card) `weather-card` | Network access through `allowed_hosts`, cached results | The current weather for the configured place (Open-Meteo); a failed fetch keeps the last card and never blocks reports |
 
 All three send a card only when `server.pluginDisplay` is present, so older sites are unaffected. After building, put `plugin.yaml` and `target/wasm32-wasip1/release/<name>.wasm` (renamed to `plugin.wasm`) in one folder, then under Settings → Extensions → Plugins click **Open plugin folder**, drop the folder in, and turn the plugin on in the list to confirm its permissions; or zip the folder contents and install the zip with the file button.

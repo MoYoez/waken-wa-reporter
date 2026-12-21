@@ -257,7 +257,7 @@ const enUS = {
     },
     plugins: {
       title: "Plugins",
-      help: "When on, you can install and run WASM plugins (Extism). Plugins can rewrite, block, or take over reports, send report data elsewhere, and customize the interface. Only install plugins you trust.",
+      help: "When on, you can install and run WASM plugins (Extism). Plugins can process samples (provide, transform, metadata), intercept actions (before_action, action_middle, after_action), communicate through on_message, access declared hosts, folders, and local IPC, customize the client UI, and provide site.card_css for Waken-Wa cards. An enabled plugin with force_rewrite can still rewrite native foreground status. Only install plugins you trust.",
       install: "Install plugin",
       urlPlaceholder: "Plugin URL (.zip or .wasm)",
       download: "Download and review permissions",
@@ -266,12 +266,16 @@ const enUS = {
       uninstall: "Uninstall",
       listSeparator: ", ",
       settings: "Plugin settings",
+      forceRewrite: "Force rewrite",
+      siteCss: "Site style",
       notMounted: "Not found on this device, not mounted",
       permissionsChanged: "Permissions changed. It stays off until you enable it again.",
       reviewInstall: "Install plugin",
       reviewEnable: "Enable plugin",
       reviewWarning: "Only install plugins you trust. It runs on this device with these permissions:",
       noPermissions: "This plugin needs no extra permissions.",
+      permissionTitle: "Requested permissions",
+      permissionCount: "{count} permission(s) requested",
       approveInstall: "Install and enable",
       approveEnable: "Enable",
       cancel: "Cancel",
@@ -515,6 +519,7 @@ const enUS = {
   },
   realtime: {
     empty: "No logs yet. They appear once sync starts.",
+    rawResponse: "Raw response",
   },
   reporterLogs: {
     started: {

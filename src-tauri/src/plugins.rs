@@ -51,6 +51,7 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(2);
 const MEMORY_MAX_PAGES: u32 = 256;
 const DEFAULT_PROVIDE_INTERVAL_MS: u64 = 10_000;
 const RELOAD_DEBOUNCE: Duration = Duration::from_millis(300);
+const SITE_CARD_CSS_MAX_LENGTH: usize = 8_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -124,6 +125,12 @@ pub struct PluginManifest {
     pub id: String,
     pub name: Text,
     pub version: String,
+    /// Runs `provide` and `transform` even when the global plugin switch or
+    /// foreground/title reporting switches are off.
+    #[serde(default)]
+    pub force_rewrite: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<PluginSiteSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<Text>,
     pub entry: String,
@@ -146,6 +153,13 @@ pub struct PluginManifest {
     /// Local endpoints the plugin may open through the IPC Bridge, e.g. `discord-ipc-*`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ipc: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PluginSiteSpec {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_css: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -284,6 +298,8 @@ pub struct PluginInfo {
     pub id: String,
     pub name: Text,
     pub version: String,
+    pub force_rewrite: bool,
+    pub site_css: bool,
     pub description: Option<Text>,
     pub hooks: Vec<Hook>,
     pub permissions: Vec<Permission>,
@@ -310,6 +326,12 @@ fn info(
         id: manifest.id.clone(),
         name: manifest.name.clone(),
         version: manifest.version.clone(),
+        force_rewrite: manifest.force_rewrite,
+        site_css: manifest
+            .site
+            .as_ref()
+            .and_then(|site| site.card_css.as_deref())
+            .is_some_and(|css| !css.trim().is_empty()),
         description: manifest.description.clone(),
         hooks: manifest.hooks.clone(),
         permissions: manifest.permissions(),
@@ -496,6 +518,15 @@ impl PluginHost {
         *cache = Some((Instant::now(), value.clone()));
         Ok(value)
     }
+}
+
+/// Returns whether an enabled plugin has declared an independent status rewrite.
+pub fn has_force_rewrite() -> bool {
+    host().is_some_and(|host| {
+        host.snapshot()
+            .iter()
+            .any(|plugin| plugin.manifest.force_rewrite && plugin.instance.is_some())
+    })
 }
 
 fn load_plugin(path: &Path, app: &AppHandle) -> Result<LoadedPlugin, String> {
@@ -685,6 +716,54 @@ fn activity_input(snapshot: &ForegroundSnapshot) -> Value {
     })
 }
 
+fn server_supports_site_card_css() -> bool {
+    SERVER_CAPABILITIES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .and_then(|value| value.get("pluginDisplay"))
+        .and_then(|value| value.get("css"))
+        .and_then(Value::as_bool)
+        == Some(true)
+}
+
+fn inject_site_card_css(plugin: &LoadedPlugin, fields: &mut Map<String, Value>) {
+    if !server_supports_site_card_css() {
+        return;
+    }
+    let Some(css) = plugin
+        .manifest
+        .site
+        .as_ref()
+        .and_then(|site| site.card_css.as_deref())
+        .map(str::trim)
+        .filter(|css| !css.is_empty())
+    else {
+        return;
+    };
+    let Some(plugins) = fields.get_mut("plugins").and_then(Value::as_object_mut) else {
+        return;
+    };
+    let Some(plugin_data) = plugins
+        .get_mut(&plugin.manifest.id)
+        .and_then(Value::as_object_mut)
+    else {
+        return;
+    };
+    let Some(display) = plugin_data
+        .get_mut("display")
+        .and_then(Value::as_object_mut)
+    else {
+        return;
+    };
+    if !display.contains_key("css") {
+        display.insert(
+            "css".to_string(),
+            Value::String(css.chars().take(SITE_CARD_CSS_MAX_LENGTH).collect()),
+        );
+    }
+}
+
 fn apply_status(snapshot: &mut ForegroundSnapshot, status: &Value) {
     if let Some(name) = status.get("process_name").and_then(Value::as_str) {
         snapshot.process_name = name.to_string();
@@ -696,17 +775,26 @@ fn apply_status(snapshot: &mut ForegroundSnapshot, status: &Value) {
 
 /// Sample hooks: `provide`, then `transform`, then `metadata`, over one sample.
 /// Returns whether to skip the sample and the metadata to merge into the report.
-pub fn process(snapshot: &mut ForegroundSnapshot) -> Result<(bool, Map<String, Value>), String> {
+pub fn process(
+    snapshot: &mut ForegroundSnapshot,
+    force_rewrite_only: bool,
+) -> Result<(bool, Map<String, Value>), String> {
     let Some(host) = host() else {
         return Ok((false, Map::new()));
     };
     let plugins = host.snapshot();
     for plugin in &plugins {
+        if force_rewrite_only && !plugin.manifest.force_rewrite {
+            continue;
+        }
         if let Some(status) = host.provide(plugin, &activity_input(snapshot))? {
             apply_status(snapshot, &status);
         }
     }
     for plugin in &plugins {
+        if force_rewrite_only && !plugin.manifest.force_rewrite {
+            continue;
+        }
         if let Some(output) = host.call(plugin, Hook::Transform, &activity_input(snapshot))? {
             if output.get("skip").and_then(Value::as_bool) == Some(true) {
                 return Ok((true, Map::new()));
@@ -714,11 +802,15 @@ pub fn process(snapshot: &mut ForegroundSnapshot) -> Result<(bool, Map<String, V
             apply_status(snapshot, &output);
         }
     }
+    if force_rewrite_only {
+        return Ok((false, Map::new()));
+    }
     let mut metadata = Map::new();
     for plugin in &plugins {
-        if let Some(Value::Object(fields)) =
+        if let Some(Value::Object(mut fields)) =
             host.call(plugin, Hook::Metadata, &activity_input(snapshot))?
         {
+            inject_site_card_css(plugin, &mut fields);
             metadata.extend(fields);
         }
     }
@@ -835,6 +927,8 @@ pub fn list() -> Vec<PluginInfo> {
                 id: folder.clone(),
                 name: Text::Plain(folder),
                 version: String::new(),
+                force_rewrite: false,
+                site_css: false,
                 description: None,
                 hooks: Vec::new(),
                 permissions: Vec::new(),
@@ -882,6 +976,8 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
             id: id.clone(),
             name: Text::Plain(id),
             version: "0.0.0".to_string(),
+            force_rewrite: false,
+            site: None,
             description: None,
             entry: WASM_FILE.to_string(),
             hooks: Hook::ALL

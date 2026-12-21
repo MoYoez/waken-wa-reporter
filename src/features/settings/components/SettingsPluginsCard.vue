@@ -8,7 +8,7 @@ import Select from "primevue/select";
 import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { ChevronRight, Download, FileUp, FolderOpen, ShieldAlert } from "@lucide/vue";
+import { ChevronRight, Download, FileUp, FolderOpen, Puzzle, ShieldAlert, ShieldCheck } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
 import HelpTip from "@/app/components/HelpTip.vue";
@@ -191,23 +191,32 @@ onBeforeUnmount(() => unlisten?.());
     />
   </div>
 
-  <div v-if="enabled" class="setting-children">
+  <div v-if="enabled" class="plugin-settings-list">
     <template v-for="plugin in plugins" :key="plugin.id">
-      <div class="setting-row">
-        <div class="setting-copy">
-          <div class="setting-name">
-            <label :for="`plugin-${plugin.id}`">{{ localize(plugin.name) }}</label>
-            <small v-if="plugin.version" class="plugin-version">{{ plugin.version }}</small>
-            <HelpTip v-if="plugin.description" :text="localize(plugin.description)" />
+      <article class="plugin-card">
+        <div class="plugin-card-header">
+          <div class="plugin-card-copy">
+            <span class="plugin-card-icon"><Puzzle :size="18" /></span>
+            <div class="setting-copy">
+              <div class="setting-name">
+                <label :for="`plugin-${plugin.id}`">{{ localize(plugin.name) }}</label>
+                <HelpTip v-if="plugin.description" :text="localize(plugin.description)" />
+              </div>
+              <div class="plugin-card-tags">
+                <small v-if="plugin.version" class="plugin-tag plugin-tag--version">v{{ plugin.version }}</small>
+                <small class="plugin-tag plugin-tag--id">{{ plugin.id }}</small>
+                <small v-if="plugin.forceRewrite" class="plugin-tag plugin-tag--accent">{{ t("settings.plugins.forceRewrite") }}</small>
+                <small v-if="plugin.siteCss" class="plugin-tag plugin-tag--permission">{{ t("settings.plugins.siteCss") }}</small>
+                <small v-if="plugin.permissions.length" class="plugin-tag plugin-tag--permission">{{ permissionLabels(plugin) }}</small>
+              </div>
+              <small v-if="plugin.permissionsChanged" class="field-help-error">
+                {{ t("settings.plugins.permissionsChanged") }}
+              </small>
+              <small v-if="plugin.error" class="field-help-error">{{ plugin.error }}</small>
+              <small v-if="registry.errors[plugin.id]" class="field-help-error">{{ registry.errors[plugin.id] }}</small>
+            </div>
           </div>
-          <small v-if="plugin.permissions.length">{{ permissionLabels(plugin) }}</small>
-          <small v-if="plugin.permissionsChanged" class="field-help-error">
-            {{ t("settings.plugins.permissionsChanged") }}
-          </small>
-          <small v-if="plugin.error" class="field-help-error">{{ plugin.error }}</small>
-          <small v-if="registry.errors[plugin.id]" class="field-help-error">{{ registry.errors[plugin.id] }}</small>
-        </div>
-        <div class="plugin-actions">
+          <div class="plugin-actions">
           <Button
             :label="t('settings.plugins.uninstall')"
             severity="secondary"
@@ -223,8 +232,8 @@ onBeforeUnmount(() => unlisten?.());
             :disabled="busy || !plugin.version"
             @update:model-value="toggle(plugin, Boolean($event))"
           />
+          </div>
         </div>
-      </div>
 
       <details v-if="plugin.enabled && (plugin.settings.length || plugin.ui?.script)" class="disclosure plugin-settings">
         <summary>
@@ -279,12 +288,17 @@ onBeforeUnmount(() => unlisten?.());
           </div>
           <PluginSlot name="plugin-settings" :plugin-id="plugin.id" />
         </div>
-      </details>
+        </details>
+      </article>
     </template>
 
-    <div class="setting-row setting-row--field">
-      <div class="setting-copy">
-        <span>{{ t("settings.plugins.install") }}</span>
+    <section class="plugin-install-card">
+      <div class="plugin-install-copy">
+        <span class="plugin-install-icon"><Puzzle :size="18" /></span>
+        <div>
+          <strong>{{ t("settings.plugins.install") }}</strong>
+          <small>{{ t("settings.plugins.urlPlaceholder") }}</small>
+        </div>
       </div>
       <div class="setting-control plugin-install">
         <InputText
@@ -323,43 +337,76 @@ onBeforeUnmount(() => unlisten?.());
         </Button>
         <input ref="fileInput" type="file" accept=".zip,.wasm" class="sr-only" @change="pickFile" />
       </div>
-    </div>
+    </section>
   </div>
 
   <Dialog
     :visible="review !== null"
     modal
     :closable="false"
-    :header="review?.install ? t('settings.plugins.reviewInstall') : t('settings.plugins.reviewEnable')"
     class="plugin-review"
   >
+    <template #header>
+      <div v-if="review" class="plugin-review-header">
+        <span class="plugin-review-icon">
+          <Puzzle :size="20" />
+        </span>
+        <div class="plugin-review-heading">
+          <strong class="plugin-review-title">
+            {{ review.install ? t("settings.plugins.reviewInstall") : t("settings.plugins.reviewEnable") }}
+          </strong>
+          <span class="plugin-review-meta">
+            <code>{{ review.info.id }}</code>
+            <span>v{{ review.info.version }}</span>
+          </span>
+        </div>
+      </div>
+    </template>
     <template v-if="review">
-      <p class="plugin-review-name">
-        <b>{{ localize(review.info.name) }}</b>
-        <small>{{ review.info.version }}</small>
-      </p>
-      <p v-if="review.info.description" class="plugin-review-description">{{ localize(review.info.description) }}</p>
-      <p class="plugin-review-warning">
-        <ShieldAlert :size="16" />
-        <span>{{ review.info.permissions.length ? t("settings.plugins.reviewWarning") : t("settings.plugins.noPermissions") }}</span>
-      </p>
-      <ul v-if="review.info.permissions.length" class="plugin-review-permissions">
-        <li
-          v-for="permission in review.info.permissions"
-          :key="permission"
-          :data-sensitive="isSensitive(permission) ? '' : undefined"
-        >
-          <b>{{ t(`settings.plugins.permissions.${permission}.label`) }}</b>
-          <span>{{ t(`settings.plugins.permissions.${permission}.detail`) }}</span>
-          <code v-if="permission === 'network'">{{ review.info.allowedHosts.join(", ") }}</code>
-          <template v-if="permission === 'filesystem'">
-            <code v-for="mount in review.info.allowedPaths" :key="mount.host">
-              {{ mount.host }} → {{ mount.expanded ?? t("settings.plugins.notMounted") }}
-            </code>
-          </template>
-          <code v-if="permission === 'local_ipc'">{{ review.info.ipc.join(", ") }}</code>
-        </li>
-      </ul>
+      <div class="plugin-review-content">
+        <div class="plugin-review-summary">
+          <p class="plugin-review-name">
+            <b>{{ localize(review.info.name) }}</b>
+            <small>v{{ review.info.version }}</small>
+          </p>
+          <p v-if="review.info.description" class="plugin-review-description">{{ localize(review.info.description) }}</p>
+        </div>
+
+        <div class="plugin-review-warning" :data-safe="review.info.permissions.length ? undefined : ''">
+          <ShieldCheck v-if="review.info.permissions.length === 0" :size="18" />
+          <ShieldAlert v-else :size="18" />
+          <div>
+            <strong>{{ review.info.permissions.length ? t("settings.plugins.reviewWarning") : t("settings.plugins.noPermissions") }}</strong>
+            <span v-if="review.info.permissions.length">
+              {{ t("settings.plugins.permissionCount", { count: review.info.permissions.length }) }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="review.info.permissions.length" class="plugin-review-permission-section">
+          <div class="plugin-review-permission-heading">
+            <span>{{ t("settings.plugins.permissionTitle") }}</span>
+            <span class="plugin-review-permission-count">{{ review.info.permissions.length }}</span>
+          </div>
+          <ul class="plugin-review-permissions">
+            <li
+              v-for="permission in review.info.permissions"
+              :key="permission"
+              :data-sensitive="isSensitive(permission) ? '' : undefined"
+            >
+              <b>{{ t(`settings.plugins.permissions.${permission}.label`) }}</b>
+              <span>{{ t(`settings.plugins.permissions.${permission}.detail`) }}</span>
+              <code v-if="permission === 'network'">{{ review.info.allowedHosts.join(", ") }}</code>
+              <template v-if="permission === 'filesystem'">
+                <code v-for="mount in review.info.allowedPaths" :key="mount.host">
+                  {{ mount.host }} → {{ mount.expanded ?? t("settings.plugins.notMounted") }}
+                </code>
+              </template>
+              <code v-if="permission === 'local_ipc'">{{ review.info.ipc.join(", ") }}</code>
+            </li>
+          </ul>
+        </div>
+      </div>
     </template>
     <template #footer>
       <Button :label="t('settings.plugins.cancel')" severity="secondary" text @click="review = null" />

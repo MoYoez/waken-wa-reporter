@@ -8,6 +8,7 @@
 <p align="center">
   <img src="./src/assets/Logo.png" alt="Waken-Wa Reporter" width="100" height="100">
   <h2 align="center">Waken-Wa Reporter💫</h2>
+  <p align="center">v1.0.0</p>
   <p align="center">
     <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=MoYoez/waken-wa-reporter" />
     <img alt="License" src="https://img.shields.io/github/license/MoYoez/waken-wa-reporter" />
@@ -54,10 +55,12 @@ One setting per row: connection, reported content, and performance mode all live
 
 ### 🧩 Optional extensions
 
-Install WASM plugins to rewrite, block, or forward reports and to customize the interface. Plugins run in a sandbox, list their permissions for you to confirm before install, and hot reload when changed. Two official plugins are available:
+Install WASM plugins to process samples, rewrite or take over actions, access declared files and hosts, connect to local IPC, and customize the client UI. Plugins run in a sandbox, list their permissions for you to confirm before install, and hot reload when changed. They can also use `force_rewrite` for native status rewriting and `site.card_css` for a default shared Waken-Wa card style, with device-specific overrides in the dashboard.
 
 - **AI agent status**: reads local usage of Claude Code, Codex, and Whale, and reports it as your status while active
 - **Discord status**: shows the app and window of each report as your Discord status
+
+See [`docs/plugins.en.md`](./docs/plugins.en.md) for the complete capability list and development examples.
 
 Plugins are off by default. Turn them on under **Settings → Extensions**.
 

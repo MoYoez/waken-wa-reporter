@@ -355,7 +355,7 @@ fn run_reporter_loop(
     };
 
     #[cfg(desktop)]
-    if config.plugins_enabled {
+    if config.plugins_enabled || crate::plugins::has_force_rewrite() {
         crate::plugins::set_server_capabilities(fetch_server_capabilities(&client, &config));
     }
 
@@ -425,9 +425,14 @@ fn run_reporter_loop(
         let mut iteration_had_error = false;
         let mut iteration_permission_denied = false;
 
+        #[cfg(desktop)]
+        let force_rewrite = crate::plugins::has_force_rewrite();
+        #[cfg(not(desktop))]
+        let force_rewrite = false;
         let collect_foreground = cfg!(target_os = "android")
             || config.report_foreground_app
-            || config.report_window_title;
+            || config.report_window_title
+            || force_rewrite;
         let collect_media =
             config.report_media || config.report_play_source || config.report_playback_app_icon;
         let include_play_source_for_capture =
@@ -435,8 +440,8 @@ fn run_reporter_loop(
 
         let foreground = if collect_foreground {
             get_foreground_snapshot_for_reporting(
-                config.report_foreground_app,
-                config.report_window_title,
+                config.report_foreground_app || force_rewrite,
+                config.report_window_title || force_rewrite,
             )
         } else {
             Ok(ForegroundSnapshot::default())
@@ -509,9 +514,9 @@ fn run_reporter_loop(
                 #[cfg_attr(not(desktop), allow(unused_mut))]
                 let mut effective_snapshot = snapshot;
                 #[cfg(desktop)]
-                let (plugin_skip, plugin_metadata) = if config.plugins_enabled {
+                let (plugin_skip, plugin_metadata) = if config.plugins_enabled || force_rewrite {
                     // A failing plugin is recorded and shown in Settings; skip this sample.
-                    crate::plugins::process(&mut effective_snapshot)
+                    crate::plugins::process(&mut effective_snapshot, !config.plugins_enabled)
                         .unwrap_or_else(|_| (true, serde_json::Map::new()))
                 } else {
                     (false, serde_json::Map::new())

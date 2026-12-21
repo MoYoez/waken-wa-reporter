@@ -80,7 +80,13 @@ watch(
           <small>{{ formatOptionalDateTime(selectedLog.timestamp, locale, selectedLog.timestamp) }}</small>
         </div>
         <p class="log-detail">{{ resolveReporterLogDetail(selectedLog, translateText) }}</p>
-        <pre v-if="selectedLog.payload" class="payload-preview">{{ selectedLogPayloadText }}</pre>
+        <details v-if="selectedLog.payload" class="payload-preview-disclosure">
+          <summary>
+            <span>{{ t("realtime.rawResponse") }}</span>
+            <code>JSON</code>
+          </summary>
+          <pre class="payload-preview">{{ selectedLogPayloadText }}</pre>
+        </details>
       </div>
     </Dialog>
   </div>

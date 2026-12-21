@@ -7,6 +7,20 @@
 
 The desktop client (Windows / macOS / Linux) runs WASM plugins on [Extism](https://extism.org). Plugins run in a sandbox and can only use the permissions declared in `plugin.yaml` and approved by you. Changes in the plugin folder reload automatically (hot reload), without restarting the client.
 
+## Capability summary
+
+| Area | Current capability | Entry point |
+| --- | --- | --- |
+| Sampling | Provide status, rewrite the app and window title, skip a report, and attach metadata | `provide`, `transform`, `metadata` |
+| Forced rewrite | Keep native status rewriting independent of the foreground-app, window-title, and master plugin switches | `force_rewrite: true` |
+| Actions | Rewrite, cancel, or take over background reports, manual reports, and inspiration publishing | `before_action`, `action_middle`, `after_action` |
+| Client UI | CSS, UI scripts, overview extension points, and plugin settings slots | `ui.style`, `ui.script`, `formatActivity` |
+| Local resources | Access declared hosts, folders, and local IPC channels | `allowed_hosts`, `allowed_paths`, `ipc` |
+| Website cards | Display rows, native status rewriting, package CSS, shared styles, and device overrides | `metadata.plugins.<id>.display`, `site.card_css` |
+| Communication | Exchange JSON or IPC data between WASM, UI scripts, and local programs | `on_message`, IPC Bridge |
+
+Website style precedence starts with the package `plugin-default` shared style, followed by saved site shared styles and device-specific styles. Editing the package default in the admin creates a site override and keeps the package value intact.
+
 Plugins can:
 
 - **Process samples**: supply a status, rewrite or filter the foreground app, and add fields to reports
@@ -27,7 +41,7 @@ The official plugins live in [`wasm-plugins/`](../wasm-plugins/README_EN.md) and
 
 ### Turning them on
 
-Turn on **Plugins** under **Settings → Extensions** and save. While the master switch is off, installed plugins do not run and their UI customizations are not loaded.
+Turn on **Plugins** under **Settings → Extensions** and save. While the master switch is off, ordinary plugins do not run and their UI customizations are not loaded. An enabled plugin with `force_rewrite: true` can still run `provide` and `transform`.
 
 ### Installing
 
@@ -123,6 +137,8 @@ settings:
 | `id` | Yes | Plugin ID and folder name; letters, digits, `-` and `_` only |
 | `name` | Yes | Display name: a string, or one per locale (`zh-CN`, `en-US`) |
 | `version` | Yes | Version |
+| `force_rewrite` | No | With `true`, the enabled plugin's `provide` and `transform` hooks still run when the master plugin switch, foreground-app reporting, or window-title reporting is off. It forces native status rewriting only, not `metadata`, action hooks, or plugin UI. |
+| `site` | No | The website card default style. `site.card_css` is sent with the plugin card when the site declares `pluginDisplay.css`, and the cloud site stores it as a shared style on first discovery. |
 | `description` | No | Shown in the `?` next to the name; may be per locale |
 | `entry` | Yes | The `.wasm` file, relative to the plugin folder |
 | `hooks` | Yes | Hooks the plugin implements, see below |
@@ -175,6 +191,7 @@ When a setting and a `config` key share a name, the setting wins.
 - Plugins run one after another in alphabetical `id` order.
 - Each call has a **2-second** limit and **16 MiB** of memory. Read large files in batches: keep your progress in plugin memory and continue on the next call (see the AI agent status plugin).
 - A plugin instance lives as long as the plugin is loaded, so globals survive between calls; a reload (hot reload, settings change, re-enable) starts fresh.
+- `force_rewrite: true` makes only `provide` and `transform` independent of the reporting switches. It does not run other hooks and does not run a plugin that is disabled or unapproved.
 - When a call fails (timeout, crash, output that is not JSON), the error shows in the plugin list and the current step stops:
   - A sample hook fails: this sample is not reported
   - `before_action` / `action_middle` fails: the action fails. Background sync logs a failed report; Manual and Inspiration show the error
@@ -220,7 +237,7 @@ These run only during background sync and work on the captured foreground state.
 | Hook | Output |
 | --- | --- |
 | `provide` | `null`, or `{"process_name": "…", "process_title": "…"}` (either may be omitted) to replace the current state. Runs every `interval_ms`; the last result is reused in between |
-| `transform` | `null`; `{"skip": true}` to not report this sample; or `{"process_name": "…", "process_title": "…"}` to rewrite. Each plugin sees the result of the previous one |
+| `transform` | `null`; `{"skip": true}` to not report this sample; or `{"process_name": "…", "process_title": "…"}` to rewrite. Each plugin sees the result of the previous one. With `force_rewrite: true`, this native rewrite ignores the foreground-app and window-title reporting switches |
 | `metadata` | An object merged into the report's `metadata`; later plugins win on the same key. Added fields count for deduplication, so a change is reported right away |
 
 ### Action hooks
@@ -310,6 +327,9 @@ A plugin writes its own data under `metadata.plugins.<plugin id>`, not at the to
 - `card` is an optional card name the site owner can target in CSS.
 - Until the site owner registers the plugin on the Waken-Wa admin **Plugin cards** tab, visitors see nothing under `plugins`. Once registered, the rows show on the homepage status and the SVG status card, other fields can be made public one by one, and the owner can write CSS for this card alone.
 - Send `display` only when `server.pluginDisplay` is present; older sites do not understand it. The AI agent status plugin does this: older sites get `aiAgent` only, newer ones also get the card.
+- Native and card styles can be used together. `transform` rewrites the device's native status, while `metadata.plugins.<plugin id>.display` supplies card content. Card CSS also supports a top-level `:host { ... }` rule for restyling the whole homepage device card. Ordinary `.plugin-card-*` selectors stay on the plugin card itself.
+- A plugin package can provide a default shared style in `plugin.yaml` under `site.card_css`. The site creates an immutable `plugin-default` shared variant when it first receives the style. Editing and saving it creates a site override, while device-specific variants take precedence and the original package default stays intact.
+- The site admin can set a display priority for each plugin card. Lower numbers appear first, ties use stable plugin id order, and older registrations use `100`.
 
 ## Customizing the interface
 

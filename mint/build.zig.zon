@@ -1,6 +1,6 @@
 .{
     .name = .mint,
-    .version = "0.2.0",
+    .version = "1.0.0",
     .fingerprint = 0x318f36161c8dd5a,
     .minimum_zig_version = "0.17.1",
     .paths = .{ "build.zig", "build.zig.zon", "src" },

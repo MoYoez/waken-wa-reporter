@@ -257,7 +257,7 @@ const zhCN = {
     },
     plugins: {
       title: "插件",
-      help: "开启后可以安装和运行 WASM 插件（Extism）。插件能改写、拦截或接管上报，把上报内容发到外部，还能定制界面。只安装你信任的插件。",
+      help: "开启后可以安装和运行 WASM 插件（Extism）。插件可处理采样（provide、transform、metadata）、拦截动作（before_action、action_middle、after_action）、通过 on_message 通信、访问声明的网络、文件和本机 IPC、定制客户端界面，并为 Waken-Wa 卡片提供 site.card_css。声明 force_rewrite 的已启用插件仍可改写原生前台状态。只安装你信任的插件。",
       install: "安装插件",
       urlPlaceholder: "插件地址（.zip 或 .wasm）",
       download: "下载并查看权限",
@@ -266,12 +266,16 @@ const zhCN = {
       uninstall: "卸载",
       listSeparator: "、",
       settings: "插件设置",
+      forceRewrite: "强制改写",
+      siteCss: "站点样式",
       notMounted: "本机没有这个目录，不会挂载",
       permissionsChanged: "权限有变化，重新启用前不会运行",
       reviewInstall: "安装插件",
       reviewEnable: "启用插件",
       reviewWarning: "只安装你信任的插件。它会在本机运行，并获得以下权限：",
       noPermissions: "这个插件不需要额外权限。",
+      permissionTitle: "请求的权限",
+      permissionCount: "共请求 {count} 项权限",
       approveInstall: "安装并启用",
       approveEnable: "启用",
       cancel: "取消",
@@ -515,6 +519,7 @@ const zhCN = {
   },
   realtime: {
     empty: "暂无日志，开始同步后显示。",
+    rawResponse: "原始响应",
   },
   reporterLogs: {
     started: {

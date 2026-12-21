@@ -7,6 +7,20 @@
 
 桌面端（Windows / macOS / Linux）支持 WASM 插件，运行时基于 [Extism](https://extism.org)。插件在沙箱里运行，只能使用 `plugin.yaml` 中声明、并经过你确认的权限。插件目录里的文件有变化时会自动重新加载（热重载），不需要重启客户端。
 
+## 能力清单
+
+| 范围 | 当前能力 | 入口 |
+| --- | --- | --- |
+| 采样 | 提供状态、改写应用和窗口标题、跳过本次上报、附加 metadata | `provide`、`transform`、`metadata` |
+| 强制改写 | 让原生状态改写独立于前台应用、窗口标题和插件总开关 | `force_rewrite: true` |
+| 动作 | 改写、取消或接管自动上报、手动上报和发布灵感 | `before_action`、`action_middle`、`after_action` |
+| 客户端界面 | CSS、界面脚本、概览扩展点和插件设置插槽 | `ui.style`、`ui.script`、`formatActivity` |
+| 本机资源 | 指定网络、文件目录和本机 IPC 通道 | `allowed_hosts`、`allowed_paths`、`ipc` |
+| 网站卡片 | 展示行、原生状态改写、插件包默认 CSS、共享样式和设备覆盖 | `metadata.plugins.<id>.display`、`site.card_css` |
+| 通信 | 插件 WASM、界面脚本和本机程序之间交换 JSON 或 IPC 数据 | `on_message`、IPC Bridge |
+
+网站样式的默认优先级是插件包的 `plugin-default` 共享样式，然后是后台保存的共享样式和设备专属样式。后台修改插件默认样式时会创建新的站点覆盖方案，插件包里的默认值继续保留。
+
 插件可以：
 
 - **处理采样**：提供状态、改写或过滤前台应用、往上报里附加字段
@@ -27,7 +41,7 @@
 
 ### 开启
 
-在「设置 → 扩展」打开「插件」并保存。总开关关闭时，已安装的插件不会运行，界面定制也不会加载。
+在「设置 → 扩展」打开「插件」并保存。总开关关闭时，普通插件不会运行，界面定制也不会加载。声明 `force_rewrite: true` 且已启用的插件仍可运行 `provide` 和 `transform`。
 
 ### 安装
 
@@ -123,6 +137,8 @@ settings:
 | `id` | 是 | 插件标识，也是文件夹名；只能用字母、数字、`-`、`_` |
 | `name` | 是 | 显示名称：字符串，或按语言写（`zh-CN`、`en-US`） |
 | `version` | 是 | 版本号 |
+| `force_rewrite` | 否 | 写 `true` 后，已启用插件的 `provide` 和 `transform` 仍会运行，即使插件总开关、前台应用上报或窗口标题上报开关关闭。它只强制原生状态改写，不强制 `metadata`、动作 hook 或插件界面。 |
+| `site` | 否 | 网站卡片默认样式。`site.card_css` 会在站点声明 `pluginDisplay.css` 时随插件卡片上报，云端首次发现后保存为共享样式。 |
 | `description` | 否 | 说明，显示在插件名旁的 `?` 里；可按语言写 |
 | `entry` | 是 | `.wasm` 文件，相对插件文件夹 |
 | `hooks` | 是 | 插件实现的 hook，见下文 |
@@ -175,6 +191,7 @@ settings:
 - 多个插件按 `id` 字母顺序依次执行。
 - 每次调用最长 **2 秒**，内存上限 **16 MiB**。读大文件要分批：把进度存在插件内存里，下次调用接着读（参考 AI Agent 状态插件）。
 - 插件实例在加载期间一直存在，全局变量在多次调用之间保留；重新加载（热重载、改设置、重新启用）后从头开始。
+- `force_rewrite: true` 只让 `provide` 和 `transform` 独立于上报开关运行。它不会打开插件的其他 hook，也不会让未启用或未批准的插件运行。
 - 调用失败（超时、崩溃、输出不是 JSON）时，错误显示在插件列表里，并停止这一次处理：
   - 采样 hook 失败：本次采样不上报
   - `before_action` / `action_middle` 失败：动作失败。自动上报记一条失败日志，手动上报和发布灵感会提示错误
@@ -220,7 +237,7 @@ settings:
 | Hook | 输出 |
 | --- | --- |
 | `provide` | `null`，或 `{"process_name": "…", "process_title": "…"}`（字段可省略），覆盖当前状态。每隔 `interval_ms` 调用一次，期间复用上次结果 |
-| `transform` | `null`；`{"skip": true}` 本次不上报；或 `{"process_name": "…", "process_title": "…"}` 改写。后一个插件拿到前一个改写后的结果 |
+| `transform` | `null`；`{"skip": true}` 本次不上报；或 `{"process_name": "…", "process_title": "…"}` 改写。后一个插件拿到前一个改写后的结果。配合 `force_rewrite: true` 时，这个原生改写不受前台应用和窗口标题上报开关控制 |
 | `metadata` | 对象，合并进上报的 `metadata`；同名字段后者覆盖前者。附加的字段参与去重，内容变化时立即上报 |
 
 ### 动作 hook
@@ -310,6 +327,9 @@ settings:
 - `card` 是卡片名，可选，站长写 CSS 时可以按它区分。
 - 站长在 Waken-Wa 后台「插件卡片」里注册这个插件之前，访客看不到 `plugins` 里的任何内容。注册后，展示行会显示在首页状态和 SVG 状态卡上，其他字段可以逐个设为公开，站长还能给这张卡片单独写 CSS。
 - 只在 `server.pluginDisplay` 存在时才发 `display`，旧站点不认识它。AI Agent 状态插件就是这样做的：旧站点只收到 `aiAgent`，新站点同时收到卡片。
+- 原生写法和卡片写法可以同时使用。`transform` 改写设备的原生状态，`metadata.plugins.<插件 id>.display` 提供卡片内容。卡片 CSS 还支持顶层 `:host { ... }`，用于重排整个首页设备卡。普通 `.plugin-card-*` 选择器只作用于插件卡片本身。
+- 插件包可以在 `plugin.yaml` 的 `site.card_css` 提供默认共享样式。站点首次收到它时会自动创建不可直接覆盖的 `plugin-default` 共享方案。后台编辑并保存时会创建新的站点覆盖方案，设备专属方案优先，原始插件默认样式保留。
+- 站点后台可以为每个插件卡设置展示优先级。数值越小越靠前，同优先级按插件 id 稳定排序，旧注册默认使用 `100`。
 
 ## 界面定制
 
