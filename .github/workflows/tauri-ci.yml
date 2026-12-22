@@ -23,40 +23,29 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
-  quality-code:
-    name: quality-code-${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - os: windows-latest
-            name: windows
-          - os: ubuntu-latest
-            name: linux
+  # Untrusted pull requests stay on GitHub-hosted runners (public repo safety).
+  quality-code-pr:
+    name: quality-code-pr
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
 
     steps:
       - name: checkout-code
         uses: actions/checkout@v6
 
       - name: install-linux-build-deps
-        if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
-
           WEBKIT_PKG="libwebkit2gtk-4.1-dev"
           SOUP_PKG="libsoup-3.0-dev"
           if ! apt-cache show "$WEBKIT_PKG" >/dev/null 2>&1; then
             WEBKIT_PKG="libwebkit2gtk-4.0-dev"
             SOUP_PKG="libsoup2.4-dev"
           fi
-
           APPINDICATOR_PKG="libayatana-appindicator3-dev"
           if ! apt-cache show "$APPINDICATOR_PKG" >/dev/null 2>&1; then
             APPINDICATOR_PKG="libappindicator3-dev"
           fi
-
           sudo apt-get install -y \
             libgtk-3-dev \
             "$WEBKIT_PKG" \
@@ -71,8 +60,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: install-pnpm
-        run: |
-          npm install --global pnpm@${{ env.PNPM_VERSION }}
+        run: npm install --global pnpm@${{ env.PNPM_VERSION }}
 
       - name: install-rust-toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -98,9 +86,39 @@ jobs:
       - name: check-frontend-build
         run: pnpm build
 
+  # Internal branch/tag/manual runs check Linux + Windows + frontend on the single self-hosted Linux runner.
+  quality-code:
+    name: quality-code
+    if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux, x64, waken-wa]
+
+    steps:
+      - name: checkout-code
+        uses: actions/checkout@v6
+
+      - name: install-frontend-dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: check-rust-format
+        run: cargo fmt --check
+        working-directory: src-tauri
+
+      - name: check-rust-compile-linux
+        env:
+          RUSTC_WRAPPER: sccache
+        run: cargo check
+        working-directory: src-tauri
+
+      - name: check-rust-compile-windows
+        run: cargo xwin check --target x86_64-pc-windows-msvc
+        working-directory: src-tauri
+
+      - name: check-frontend-build
+        run: pnpm build
+
   prepare-nightly:
     name: prepare-nightly
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, waken-wa]
     needs: quality-code
     if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     outputs:
@@ -151,19 +169,13 @@ jobs:
 
   build-mint:
     name: build-mint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, waken-wa]
     needs: quality-code
-    # Forks and pull requests only run quality-code: the builds need signing secrets.
     if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
 
     steps:
       - name: checkout-code
         uses: actions/checkout@v6
-
-      - name: setup-zig
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.1
 
       - name: test-mint
         working-directory: mint
@@ -178,6 +190,7 @@ jobs:
           version="$(sed -n 's/.*\.version = "\(.*\)".*/\1/p' build.zig.zon)"
           dist="$GITHUB_WORKSPACE/mint-dist"
           packages="$GITHUB_WORKSPACE/mint-packages"
+          rm -rf "$dist" "$packages"
           mkdir -p "$packages"
           # Linux links glibc so mint can dlopen libX11.
           for target in x86_64-windows aarch64-windows x86_64-linux-gnu aarch64-linux-gnu x86_64-macos aarch64-macos; do
@@ -191,6 +204,7 @@ jobs:
             else
               tar -czf "$packages/mint-$version-$target.tar.gz" -C "$stage" .
             fi
+            rm -rf "$stage"
           done
 
       - name: upload-mint-packages
@@ -201,86 +215,62 @@ jobs:
 
   build-desktop:
     name: build-desktop-${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ fromJSON(matrix.runs_on) }}
     needs: [quality-code, prepare-nightly]
-    # Forks and pull requests only run quality-code: the builds need signing secrets.
     if: always() && !cancelled() && needs.quality-code.result == 'success' && (needs.prepare-nightly.result == 'success' || needs.prepare-nightly.result == 'skipped') && github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            name: windows
-            platform: windows
-            arch: x64
-            tauri_args: --bundles msi,nsis
-            nightly_tauri_args: --bundles nsis
-          - os: macos-latest
-            name: macos
-            platform: macos
-            arch: arm64
-            tauri_args: --bundles app,dmg
-            nightly_tauri_args: --bundles app,dmg
-          - os: ubuntu-latest
-            name: linux
+          - name: linux
+            runs_on: '["self-hosted", "linux", "x64", "waken-wa"]'
             platform: linux
             arch: x64
             tauri_args: --bundles appimage,deb
-            nightly_tauri_args: --bundles appimage,deb
+            rustc_wrapper: sccache
+          - name: windows
+            runs_on: '["self-hosted", "linux", "x64", "waken-wa"]'
+            platform: windows
+            arch: x64
+            tauri_args: --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+            rustc_wrapper: ""
+          - name: macos
+            runs_on: '"macos-latest"'
+            platform: macos
+            arch: arm64
+            tauri_args: --bundles app,dmg
+            rustc_wrapper: ""
 
     steps:
       - name: checkout-code
         uses: actions/checkout@v6
 
-      - name: install-linux-build-deps
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          sudo apt-get update
-
-          WEBKIT_PKG="libwebkit2gtk-4.1-dev"
-          SOUP_PKG="libsoup-3.0-dev"
-          if ! apt-cache show "$WEBKIT_PKG" >/dev/null 2>&1; then
-            WEBKIT_PKG="libwebkit2gtk-4.0-dev"
-            SOUP_PKG="libsoup2.4-dev"
-          fi
-
-          APPINDICATOR_PKG="libayatana-appindicator3-dev"
-          if ! apt-cache show "$APPINDICATOR_PKG" >/dev/null 2>&1; then
-            APPINDICATOR_PKG="libappindicator3-dev"
-          fi
-
-          sudo apt-get install -y \
-            libgtk-3-dev \
-            "$WEBKIT_PKG" \
-            "$SOUP_PKG" \
-            "$APPINDICATOR_PKG" \
-            librsvg2-dev \
-            patchelf
-
       - name: install-nodejs
+        if: matrix.platform == 'macos'
         uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: install-pnpm
-        run: |
-          npm install --global pnpm@${{ env.PNPM_VERSION }}
+        if: matrix.platform == 'macos'
+        run: npm install --global pnpm@${{ env.PNPM_VERSION }}
 
       - name: install-macos-dmg-build-deps
-        if: matrix.os == 'macos-latest'
+        if: matrix.platform == 'macos'
         run: |
           if ! brew list coreutils >/dev/null 2>&1; then
             brew install coreutils
           fi
-
           COREUTILS_BIN="$(brew --prefix coreutils)/libexec/gnubin"
           echo "$COREUTILS_BIN" >> "$GITHUB_PATH"
           "$COREUTILS_BIN/du" --version | head -n 1
 
       - name: install-rust-toolchain
+        if: matrix.platform == 'macos'
         uses: dtolnay/rust-toolchain@stable
 
       - name: rust-cache
+        if: matrix.platform == 'macos'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
@@ -324,6 +314,9 @@ jobs:
         id: build_tauri_desktop_artifact
         uses: tauri-apps/tauri-action@v0
         env:
+          RUSTC_WRAPPER: ${{ matrix.rustc_wrapper }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
@@ -335,10 +328,13 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUSTC_WRAPPER: ${{ matrix.rustc_wrapper }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: ${{ github.ref == 'refs/heads/main' && matrix.nightly_tauri_args || matrix.tauri_args }}
+          args: ${{ matrix.tauri_args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'nightly' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Waken-Wa Reporter {0}', github.ref_name) || format('Waken-Wa Reporter Nightly ({0})', needs.prepare-nightly.outputs.version) }}
           releaseBody: "${{ startsWith(github.ref, 'refs/tags/') && format('Release {0}', github.ref_name) || format('Automated Nightly build from `main` (`{0}`). Version: `{1}`.', needs.prepare-nightly.outputs.short_sha, needs.prepare-nightly.outputs.version) }}"
@@ -354,16 +350,15 @@ jobs:
         run: |
           set -euo pipefail
 
+          rm -rf dist-packages
           mkdir -p dist-packages
           shopt -s nullglob
 
           files=()
           case "${{ matrix.name }}" in
             windows)
-              files+=(src-tauri/target/release/bundle/msi/*.msi)
-              files+=(src-tauri/target/release/bundle/msi/*.msi.sig)
-              files+=(src-tauri/target/release/bundle/nsis/*.exe)
-              files+=(src-tauri/target/release/bundle/nsis/*.exe.sig)
+              files+=(src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe)
+              files+=(src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig)
               ;;
             macos)
               files+=(src-tauri/target/release/bundle/dmg/*.dmg)
@@ -389,8 +384,6 @@ jobs:
               extension="tar.gz.sig"
             elif [[ "$file" == *.tar.gz ]]; then
               extension="tar.gz"
-            elif [[ "$file" == *.msi.sig ]]; then
-              extension="msi.sig"
             elif [[ "$file" == *.exe.sig ]]; then
               extension="exe.sig"
             else
@@ -419,9 +412,8 @@ jobs:
 
   build-android:
     name: build-android
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, waken-wa]
     needs: [quality-code, prepare-nightly]
-    # Forks and pull requests only run quality-code: the builds need signing secrets.
     if: always() && !cancelled() && needs.quality-code.result == 'success' && (needs.prepare-nightly.result == 'success' || needs.prepare-nightly.result == 'skipped') && github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
     env:
       ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
@@ -432,44 +424,6 @@ jobs:
     steps:
       - name: checkout-code
         uses: actions/checkout@v6
-
-      - name: install-nodejs
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: install-pnpm
-        run: |
-          npm install --global pnpm@${{ env.PNPM_VERSION }}
-
-      - name: install-java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: install-rust-toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: add-rust-android-targets
-        run: rustup target add aarch64-linux-android
-
-      - name: setup-android-sdk
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: install-android-packages
-        run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
-
-      - name: export-ndk-home
-        run: |
-          NDK_PATH="$(ls -d "$ANDROID_SDK_ROOT"/ndk/* | sort -V | tail -n 1)"
-          echo "NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
-          echo "Using NDK at: $NDK_PATH"
 
       - name: install-frontend-dependencies
         run: pnpm install --frozen-lockfile
@@ -540,11 +494,16 @@ jobs:
       - name: build-android-apk-release
         run: pnpm tauri android build --ci --apk --target aarch64
 
+      - name: cleanup-android-signing-files
+        if: always()
+        run: rm -f src-tauri/gen/android/release.jks src-tauri/gen/android/keystore.properties
+
       - name: rename-android-packages
         shell: bash
         run: |
           set -euo pipefail
 
+          rm -rf dist-packages
           mkdir -p dist-packages
           shopt -s globstar nullglob
 
@@ -592,7 +551,7 @@ jobs:
   release-packages:
     name: release-packages
     if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, waken-wa]
     needs: [build-mint, build-desktop]
 
     steps:
