@@ -55,6 +55,10 @@ One setting per row: connection, reported content, and performance mode all live
 
 ### 🧩 Optional extensions
 
+<p align="center">
+  <img src=".github/assets/preview/extensions.png" alt="Extensions" width="620">
+</p>
+
 Install WASM plugins to process samples, rewrite or take over actions, access declared files and hosts, connect to local IPC, and customize the client UI. Plugins run in a sandbox, list their permissions for you to confirm before install, and hot reload when changed. They can also use `force_rewrite` for native status rewriting and `site.card_css` for a default shared Waken-Wa card style, with device-specific overrides in the dashboard.
 
 - **AI agent status**: reads local usage of Claude Code, Codex, and Whale, and reports it as your status while active
@@ -62,7 +66,7 @@ Install WASM plugins to process samples, rewrite or take over actions, access de
 
 See [`docs/plugins.en.md`](./docs/plugins.en.md) for the complete capability list and development examples.
 
-Plugins are off by default. Turn them on under **Settings → Extensions**.
+Plugins are off by default. Turn them on in the sidebar **Extensions** tab.
 
 <p align="center">
   <img src="docs/assets/plugin-card-editor.png" alt="Plugin card editor" width="720">

@@ -55,6 +55,10 @@
 
 ### 🧩 可选扩展
 
+<p align="center">
+  <img src=".github/assets/preview/extensions.png" alt="Extensions" width="620">
+</p>
+
 安装 WASM 插件来处理采样、改写或接管动作、访问声明的文件和网络、连接本机 IPC，并定制客户端界面。插件在沙箱里运行，安装前会列出权限请你确认，修改后自动热重载。插件还可以用 `force_rewrite` 独立改写原生状态，用 `site.card_css` 给 Waken-Wa 卡片提供默认共享样式，后台可继续按设备覆盖。
 
 - **AI Agent 状态**：只读统计本机 Claude Code、Codex、Whale 的用量，活跃时作为状态上报
@@ -62,7 +66,7 @@
 
 完整能力和开发示例见 [`docs/plugins.md`](./docs/plugins.md)。
 
-插件默认关闭，在「设置 → 扩展」中按需开启。
+插件默认关闭，在左侧栏「扩展」中按需开启。
 
 <p align="center">
   <img src="docs/assets/plugin-card-editor.png" alt="Plugin card editor" width="720">
