@@ -28,12 +28,12 @@ Plugins can:
 - **Customize the interface**: override styles with CSS, and use a script to override display functions and mount their own UI in fixed places
 - **Communicate**: exchange messages with their own UI script and with local programs (such as Discord) through the IPC Bridge
 
-The official plugins live in [`wasm-plugins/`](../wasm-plugins/README_EN.md) and are also the most complete examples:
+The official plugins live in [Waken-Wa/plugin-market](https://github.com/Waken-Wa/plugin-market) and are also the most complete examples:
 
 | Plugin | Uses |
 | --- | --- |
-| [AI agent status](../wasm-plugins/ai-agent-status) | `provide`, `metadata`, `on_message`, folder mounts, UI script, IPC Bridge events |
-| [Discord status](../wasm-plugins/discord-status) | `after_action`, local IPC, settings form |
+| [AI agent status](https://github.com/Waken-Wa/plugin-market/tree/main/ai-agent-status) | `provide`, `metadata`, `on_message`, folder mounts, UI script, IPC Bridge events |
+| [Discord status](https://github.com/Waken-Wa/plugin-market/tree/main/discord-status) | `after_action`, local IPC, settings form |
 
 ---
 
@@ -41,7 +41,7 @@ The official plugins live in [`wasm-plugins/`](../wasm-plugins/README_EN.md) and
 
 ### Turning them on
 
-Turn on **Plugins** under **Settings → Extensions** and save. While the master switch is off, ordinary plugins do not run and their UI customizations are not loaded. An enabled plugin with `force_rewrite: true` can still run `provide` and `transform`.
+Turn on **Plugins** in the **Extensions** sidebar tab and save. While the master switch is off, ordinary plugins do not run and their UI customizations are not loaded. An enabled plugin with `force_rewrite: true` can still run `provide` and `transform`.
 
 ### Installing
 
@@ -482,7 +482,7 @@ rustup target add wasm32-wasip1
 cargo build --release --target wasm32-wasip1
 ```
 
-Plugins that read files (`allowed_paths`) must target `wasm32-wasip1`; others may also use `wasm32-unknown-unknown`. Rename the output to `plugin.wasm` and zip it with `plugin.yaml` and `ui/`. The official plugins' packaging script is [`wasm-plugins/package.sh`](../wasm-plugins/package.sh).
+Plugins that read files (`allowed_paths`) must target `wasm32-wasip1`; others may also use `wasm32-unknown-unknown`. Rename the output to `plugin.wasm` and zip it with `plugin.yaml` and `ui/`. The official plugins' packaging script is [`plugin-market/package.sh`](https://github.com/Waken-Wa/plugin-market/blob/main/package.sh).
 
 Extism also has PDKs for Zig, Go, JavaScript, AssemblyScript, and more; export functions with the same names.
 

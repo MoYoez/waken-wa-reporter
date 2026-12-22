@@ -98,36 +98,6 @@ jobs:
       - name: check-frontend-build
         run: pnpm build
 
-      - name: check-wasm-plugins
-        if: matrix.os == 'ubuntu-latest'
-        working-directory: wasm-plugins
-        run: |
-          rustup target add wasm32-wasip1
-          cargo fmt --all --check
-          cargo check --target wasm32-wasip1
-
-  build-wasm-plugins:
-    name: build-wasm-plugins
-    runs-on: ubuntu-latest
-    needs: quality-code
-    # Forks and pull requests only run quality-code.
-    if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
-
-    steps:
-      - name: checkout-code
-        uses: actions/checkout@v6
-
-      - name: package-wasm-plugins
-        run: |
-          rustup target add wasm32-wasip1
-          bash wasm-plugins/package.sh
-
-      - name: upload-wasm-plugin-packages
-        uses: actions/upload-artifact@v6
-        with:
-          name: wasm-plugin-packages
-          path: wasm-plugins/dist/*.zip
-
   build-mint:
     name: build-mint
     runs-on: ubuntu-latest
@@ -513,24 +483,18 @@ jobs:
           overwrite_files: true
           files: dist-packages/*
 
-  # mint and the WASM plugins ship as separate downloads next to the client.
+  # mint ships as a separate download next to the client.
   release-packages:
     name: release-packages
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-    needs: [build-mint, build-wasm-plugins, build-desktop]
+    needs: [build-mint, build-desktop]
 
     steps:
       - name: download-mint-packages
         uses: actions/download-artifact@v6
         with:
           name: mint-packages
-          path: packages
-
-      - name: download-wasm-plugin-packages
-        uses: actions/download-artifact@v6
-        with:
-          name: wasm-plugin-packages
           path: packages
 
       - name: upload-release-packages

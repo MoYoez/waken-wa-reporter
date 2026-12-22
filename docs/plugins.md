@@ -28,12 +28,12 @@
 - **定制界面**：用 CSS 覆盖样式，用脚本覆盖显示函数、往指定位置挂载自己的界面
 - **通信**：通过 IPC Bridge 和自己的界面脚本、以及本机程序（例如 Discord）交换消息
 
-官方插件在 [`wasm-plugins/`](../wasm-plugins/README.md)，也是最完整的示例：
+官方插件维护在 [Waken-Wa/plugin-market](https://github.com/Waken-Wa/plugin-market)，也是最完整的示例：
 
 | 插件 | 用到的能力 |
 | --- | --- |
-| [AI Agent 状态](../wasm-plugins/ai-agent-status) | `provide`、`metadata`、`on_message`、目录挂载、界面脚本、IPC Bridge 事件 |
-| [Discord 状态](../wasm-plugins/discord-status) | `after_action`、本地 IPC、设置表单 |
+| [AI Agent 状态](https://github.com/Waken-Wa/plugin-market/tree/main/ai-agent-status) | `provide`、`metadata`、`on_message`、目录挂载、界面脚本、IPC Bridge 事件 |
+| [Discord 状态](https://github.com/Waken-Wa/plugin-market/tree/main/discord-status) | `after_action`、本地 IPC、设置表单 |
 
 ---
 
@@ -41,7 +41,7 @@
 
 ### 开启
 
-在「设置 → 扩展」打开「插件」并保存。总开关关闭时，普通插件不会运行，界面定制也不会加载。声明 `force_rewrite: true` 且已启用的插件仍可运行 `provide` 和 `transform`。
+在左侧「插件」标签页打开「插件」并保存。总开关关闭时，普通插件不会运行，界面定制也不会加载。声明 `force_rewrite: true` 且已启用的插件仍可运行 `provide` 和 `transform`。
 
 ### 安装
 
@@ -482,7 +482,7 @@ rustup target add wasm32-wasip1
 cargo build --release --target wasm32-wasip1
 ```
 
-需要读文件（`allowed_paths`）时必须编译为 `wasm32-wasip1`；不读文件的插件也可以用 `wasm32-unknown-unknown`。把产物改名为 `plugin.wasm`，和 `plugin.yaml`、`ui/` 一起打成 zip。官方插件的打包脚本见 [`wasm-plugins/package.sh`](../wasm-plugins/package.sh)。
+需要读文件（`allowed_paths`）时必须编译为 `wasm32-wasip1`；不读文件的插件也可以用 `wasm32-unknown-unknown`。把产物改名为 `plugin.wasm`，和 `plugin.yaml`、`ui/` 一起打成 zip。官方插件的打包脚本见 [`plugin-market/package.sh`](https://github.com/Waken-Wa/plugin-market/blob/main/package.sh)。
 
 Extism 也提供 Zig、Go、JavaScript、AssemblyScript 等语言的 PDK，导出同名函数即可。
 

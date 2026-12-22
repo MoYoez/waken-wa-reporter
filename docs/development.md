@@ -113,16 +113,16 @@ zig build -Doptimize=ReleaseSmall
 
 交叉编译用 `-Dtarget=`。Linux 目标要带 `-gnu`，因为 mint 运行时通过 glibc 加载 libX11，例如 `-Dtarget=x86_64-linux-gnu`。详见 [`mint/README.md`](../mint/README.md)。
 
-## 官方插件（wasm-plugins）
+## 官方插件（plugin-market）
 
-`wasm-plugins/` 是官方 WASM 插件（AI Agent 状态、Discord 状态），单独构建和发布：
+官方 WASM 插件（AI Agent 状态、Discord 状态及网站卡片示例）已独立维护在 [Waken-Wa/plugin-market](https://github.com/Waken-Wa/plugin-market)：
 
 ```bash
 rustup target add wasm32-wasip1
-bash wasm-plugins/package.sh
+bash package.sh
 ```
 
-产物在 `wasm-plugins/dist/`。开发调试时可以把 `dist/<id>/` 文件夹直接放进插件目录，修改后会自动热重载。插件开发见 [`docs/plugins.md`](./plugins.md)。
+产物在 `dist/`。开发调试时可以把 `dist/<id>/` 文件夹直接放进插件目录，修改后会自动热重载。插件开发见 [`docs/plugins.md`](./plugins.md)。
 
 ## CI
 

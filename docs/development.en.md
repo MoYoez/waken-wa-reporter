@@ -105,16 +105,16 @@ zig build -Doptimize=ReleaseSmall
 
 Cross-compile with `-Dtarget=`. Linux targets need `-gnu` because mint loads libX11 through glibc at runtime, for example `-Dtarget=x86_64-linux-gnu`. See [`mint/README_EN.md`](../mint/README_EN.md).
 
-## Official plugins (wasm-plugins)
+## Official plugins (plugin-market)
 
-`wasm-plugins/` holds the official WASM plugins (AI agent status, Discord status), built and released separately:
+Official WASM plugins (AI agent status, Discord status, and site card examples) are maintained separately in [Waken-Wa/plugin-market](https://github.com/Waken-Wa/plugin-market):
 
 ```bash
 rustup target add wasm32-wasip1
-bash wasm-plugins/package.sh
+bash package.sh
 ```
 
-Output goes to `wasm-plugins/dist/`. While developing, drop a `dist/<id>/` folder into the plugin folder; changes hot reload. See [`docs/plugins.en.md`](./plugins.en.md) for writing plugins.
+Output goes to `dist/`. While developing, drop a `dist/<id>/` folder into the plugin folder; changes hot reload. See [`docs/plugins.en.md`](./plugins.en.md) for writing plugins.
 
 ## CI
 

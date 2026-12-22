@@ -99,7 +99,7 @@ On desktop, closing the window keeps the app in the tray, and it can launch at l
 - Linux Wayland foreground bridge: [`docs/linux-wayland-foreground-bridge.en.md`](./docs/linux-wayland-foreground-bridge.en.md)
 - Backend error codes and frontend copy mapping: [`docs/backend-i18n.en.md`](./docs/backend-i18n.en.md)
 - mint (a minimal reporter that runs without the client): [`mint/README_EN.md`](./mint/README_EN.md)
-- Plugins: [`docs/plugins.en.md`](./docs/plugins.en.md); official plugins: [`wasm-plugins/README_EN.md`](./wasm-plugins/README_EN.md)
+- Plugins: [`docs/plugins.en.md`](./docs/plugins.en.md); official plugin market: [Waken-Wa/plugin-market](https://github.com/Waken-Wa/plugin-market)
 
 ## Development
 
