@@ -125,6 +125,7 @@ const zhCN = {
       inspiration: { title: "灵感" },
       activity: { title: "手动上报" },
       realtime: { title: "同步日志" },
+      extensions: { title: "扩展" },
       settings: { title: "设置" },
     },
     status: {
@@ -266,6 +267,12 @@ const zhCN = {
       uninstall: "卸载",
       listSeparator: "、",
       settings: "插件设置",
+      configure: "配置",
+      backToList: "返回扩展",
+      installed: "已安装插件",
+      emptyList: "暂未安装插件，可从下方通过链接或本地文件导入。",
+      disabledHint: "开启后即可安装和管理 WASM 扩展插件。",
+      livePanel: "扩展面板",
       forceRewrite: "强制改写",
       siteCss: "站点样式",
       notMounted: "本机没有这个目录，不会挂载",
@@ -332,6 +339,7 @@ const zhCN = {
     retry: "重新检测",
     setupRequired: "请先在设置中完成连接。",
     now: {
+      title: "当前活动",
       paused: "未在同步",
       idle: "暂无活动",
       screenLocked: "屏幕已锁定",

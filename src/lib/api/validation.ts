@@ -13,16 +13,33 @@ const DEFAULT_CAPABILITIES: ClientCapabilities = {
   updater: true,
 };
 
+export interface ConnectionFieldIssues {
+  baseUrl: string | null;
+  apiToken: string | null;
+}
+
+export function getConnectionFieldIssues(
+  config: Pick<ClientConfig, "baseUrl" | "apiToken">,
+): ConnectionFieldIssues {
+  return {
+    baseUrl: getBaseUrlIssue(config.baseUrl),
+    apiToken: config.apiToken.trim() ? null : translate("validation.apiTokenRequired"),
+  };
+}
+
 export function validateConfig(
   config: ClientConfig,
   capabilities: ClientCapabilities = DEFAULT_CAPABILITIES,
 ) {
   const issues: string[] = [];
+  const fieldIssues = getConnectionFieldIssues(config);
 
-  validateBaseUrl(config.baseUrl, issues);
+  if (fieldIssues.baseUrl) {
+    issues.push(fieldIssues.baseUrl);
+  }
 
-  if (!config.apiToken.trim()) {
-    issues.push(translate("validation.apiTokenRequired"));
+  if (fieldIssues.apiToken) {
+    issues.push(fieldIssues.apiToken);
   }
 
   if (capabilities.realtimeReporter) {
@@ -38,18 +55,19 @@ export function validateConfig(
   return issues;
 }
 
-function validateBaseUrl(baseUrl: string, issues: string[]) {
+function getBaseUrlIssue(baseUrl: string): string | null {
   if (!baseUrl.trim()) {
-    issues.push(translate("validation.baseUrlRequired"));
-    return;
+    return translate("validation.baseUrlRequired");
   }
 
   try {
     const url = new URL(baseUrl.trim());
     if (!["http:", "https:"].includes(url.protocol)) {
-      issues.push(translate("validation.baseUrlProtocol"));
+      return translate("validation.baseUrlProtocol");
     }
   } catch {
-    issues.push(translate("validation.baseUrlInvalid"));
+    return translate("validation.baseUrlInvalid");
   }
+
+  return null;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Sparkles } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
-import Message from "primevue/message";
 
 import InspirationComposeAssetsSection from "@/features/inspiration/components/InspirationComposeAssetsSection.vue";
 import InspirationComposeBodySection from "@/features/inspiration/components/InspirationComposeBodySection.vue";
@@ -45,42 +45,48 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <section class="form-stack">
-    <Message v-if="configIssues.length" severity="warn" :closable="false">
-      {{ t("inspiration.configIssues") }}
-    </Message>
+  <section class="ui-section panel">
+    <div class="panel-heading">
+      <div class="card-title-group">
+        <span class="card-icon card-icon--accent"><Sparkles :size="16" /></span>
+        <h3>{{ t("app.sections.inspiration.title") }}</h3>
+      </div>
+    </div>
 
-    <InspirationComposeBodySection
-      v-model:title="title"
-      v-model:content="content"
-      v-model:lexical-value="lexicalValue"
-      v-model:compose-tab="composeTab"
-      :cover-image-data-url="coverImageDataUrl"
-      :compose-preview-html="composePreviewHtml"
-      :inline-upload-pending="inlineUploadPending"
-      @inline-image-selected="emit('inlineImageSelected', $event)"
-    />
+    <div class="surface-group form-stack">
+      <InspirationComposeBodySection
+        v-model:title="title"
+        v-model:content="content"
+        v-model:lexical-value="lexicalValue"
+        v-model:compose-tab="composeTab"
+        :cover-image-data-url="coverImageDataUrl"
+        :compose-preview-html="composePreviewHtml"
+        :inline-upload-pending="inlineUploadPending"
+        @inline-image-selected="emit('inlineImageSelected', $event)"
+      />
 
-    <InspirationComposeStatusSection
-      v-model:attach-current-status="attachCurrentStatus"
-      v-model:attach-status-include-device-info="attachStatusIncludeDeviceInfo"
-      v-model:status-snapshot-input="statusSnapshotInput"
-      v-model:status-snapshot-device-name="statusSnapshotDeviceName"
-      v-model:selected-activity-key="selectedActivityKey"
-      :mobile-runtime="mobileRuntime"
-      :activity-options="activityOptions"
-      :activity-loading="activityLoading"
-      :selected-snapshot-preview="selectedSnapshotPreview"
-      :activity-load-error="activityLoadError"
-      @refresh-activities="emit('refreshActivities')"
-    />
+      <InspirationComposeStatusSection
+        v-model:attach-current-status="attachCurrentStatus"
+        v-model:attach-status-include-device-info="attachStatusIncludeDeviceInfo"
+        v-model:status-snapshot-input="statusSnapshotInput"
+        v-model:status-snapshot-device-name="statusSnapshotDeviceName"
+        v-model:selected-activity-key="selectedActivityKey"
+        :mobile-runtime="mobileRuntime"
+        :activity-options="activityOptions"
+        :activity-loading="activityLoading"
+        :selected-snapshot-preview="selectedSnapshotPreview"
+        :activity-load-error="activityLoadError"
+        @refresh-activities="emit('refreshActivities')"
+      />
 
-    <InspirationComposeAssetsSection
-      :cover-image-data-url="coverImageDataUrl"
-      :submitting="submitting"
-      :upload-pending="uploadPending"
-      @cover-file-selected="emit('coverFileSelected', $event)"
-      @submit="emit('submit')"
-    />
+      <InspirationComposeAssetsSection
+        :cover-image-data-url="coverImageDataUrl"
+        :config-issues="configIssues"
+        :submitting="submitting"
+        :upload-pending="uploadPending"
+        @cover-file-selected="emit('coverFileSelected', $event)"
+        @submit="emit('submit')"
+      />
+    </div>
   </section>
 </template>

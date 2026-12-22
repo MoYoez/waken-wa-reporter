@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
-
 import ActivityFormCard from "@/features/activity/components/ActivityFormCard.vue";
 import ActivityRecentPresetsCard from "@/features/activity/components/ActivityRecentPresetsCard.vue";
 import { useActivityWorkspace } from "@/features/activity/composables/useActivityWorkspace";
@@ -23,9 +21,7 @@ const emit = defineEmits<{
   keyVerified: [generatedHashKey: string];
 }>();
 
-const { t } = useI18n();
-
-const { applyPreset, form, hasConfigIssues, mobileRuntime, submitReport, submitting } =
+const { applyPreset, configIssues, form, hasConfigIssues, mobileRuntime, submitReport, submitting } =
   useActivityWorkspace(props, {
     presetSaved: (preset) => emit("presetSaved", preset),
     pendingApproval: (info) => emit("pendingApproval", info),
@@ -34,22 +30,21 @@ const { applyPreset, form, hasConfigIssues, mobileRuntime, submitReport, submitt
 </script>
 
 <template>
-  <div class="workspace-grid workspace-grid--narrow">
-    <header class="page-header">
-      <h2>{{ t("app.sections.activity.title") }}</h2>
-    </header>
+  <div class="workspace-grid workspace-grid--box">
+    <div class="box-stage">
+      <ActivityFormCard
+        :form="form"
+        :mobile-runtime="mobileRuntime"
+        :config-issues="configIssues"
+        :has-config-issues="hasConfigIssues"
+        :submitting="submitting"
+        @submit="submitReport"
+      />
 
-    <ActivityFormCard
-      :form="form"
-      :mobile-runtime="mobileRuntime"
-      :has-config-issues="hasConfigIssues"
-      :submitting="submitting"
-      @submit="submitReport"
-    />
-
-    <ActivityRecentPresetsCard
-      :recent-presets="recentPresets"
-      @select-preset="applyPreset"
-    />
+      <ActivityRecentPresetsCard
+        :recent-presets="recentPresets"
+        @select-preset="applyPreset"
+      />
+    </div>
   </div>
 </template>

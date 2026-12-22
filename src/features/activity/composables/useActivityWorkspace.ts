@@ -176,6 +176,7 @@ export function useActivityWorkspace(
 
   return {
     applyPreset,
+    configIssues,
     form,
     hasConfigIssues,
     mobileRuntime,

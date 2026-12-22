@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, watch } from "vue";
 import Toast from "primevue/toast";
 
 import AppSidebar from "@/app/components/AppSidebar.vue";
@@ -7,14 +8,18 @@ import OnboardingDialog from "@/app/components/OnboardingDialog.vue";
 import PendingApprovalDialog from "@/app/components/PendingApprovalDialog.vue";
 import PendingSaveFloat from "@/app/components/PendingSaveFloat.vue";
 import { useAppShell } from "@/app/composables/useAppShell";
+import type { PluginNavItem } from "@/app/types";
 import ActivityWorkspace from "@/features/activity/components/ActivityWorkspace.vue";
 import InspirationWorkspace from "@/features/inspiration/components/InspirationWorkspace.vue";
 import OverviewWorkspace from "@/features/overview/components/OverviewWorkspace.vue";
+import PluginsWorkspace from "@/features/plugins/components/PluginsWorkspace.vue";
 import RealtimeWorkspace from "@/features/realtime/components/RealtimeWorkspace.vue";
 import SettingsWorkspace from "@/features/settings/components/SettingsWorkspace.vue";
-import { usePluginRuntime } from "@/plugins/runtime";
+import { localize, usePluginRuntime } from "@/plugins/runtime";
+import { configurablePlugins, usePluginsSync } from "@/plugins/store";
 
 const {
+  activePluginId,
   activeSection,
   applyLocale,
   applySettingsChanges,
@@ -49,6 +54,7 @@ const {
   reporterSupported,
   revertPendingSettings,
   runMobileConnectivityProbe,
+  selectPlugin,
   selectSection,
   settingsRestarting,
   shouldShowOnboarding,
@@ -64,6 +70,29 @@ const {
 
 // Plugin UI follows the saved switch, like the plugin hooks in the backend.
 usePluginRuntime(() => persistedConfig.value.pluginsEnabled);
+usePluginsSync(() => capabilities.value.plugins);
+
+const pluginTabs = computed<PluginNavItem[]>(() => {
+  if (!capabilities.value.plugins || !config.value.pluginsEnabled) return [];
+  return configurablePlugins.value.map((plugin) => ({
+    id: plugin.id,
+    title: localize(plugin.name) || plugin.id,
+  }));
+});
+
+watch(
+  [() => config.value.pluginsEnabled, pluginTabs],
+  ([enabled, tabs]) => {
+    if (!activePluginId.value) return;
+    if (!enabled || !tabs.some((tab) => tab.id === activePluginId.value)) {
+      selectPlugin(null);
+    }
+  },
+);
+
+function handleUpdatePluginsEnabled(value: boolean) {
+  updateConfig({ ...config.value, pluginsEnabled: value });
+}
 </script>
 
 <template>
@@ -116,10 +145,13 @@ usePluginRuntime(() => persistedConfig.value.pluginsEnabled);
         v-if="!isPhone"
         :visible-sections="visibleSections"
         :active-section="activeSection"
+        :plugin-tabs="pluginTabs"
+        :active-plugin-id="activePluginId"
         :readiness="readiness"
         :reporter-supported="reporterSupported"
         :reporter-running="reporterSnapshot.running"
         @select="selectSection"
+        @select-plugin="selectPlugin"
       />
 
       <main class="app-main">
@@ -135,6 +167,14 @@ usePluginRuntime(() => persistedConfig.value.pluginsEnabled);
           @stop-reporter="handleStopReporter"
           @retry-mobile-connectivity="runMobileConnectivityProbe(true)"
           @open-logs="selectSection('realtime')"
+        />
+
+        <PluginsWorkspace
+          v-else-if="activeSection === 'extensions'"
+          :enabled="config.pluginsEnabled"
+          :active-plugin-id="activePluginId"
+          @update-enabled="handleUpdatePluginsEnabled"
+          @select-plugin="selectPlugin"
         />
 
         <SettingsWorkspace

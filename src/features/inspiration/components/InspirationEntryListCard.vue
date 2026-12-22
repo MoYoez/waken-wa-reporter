@@ -29,7 +29,7 @@ const { t } = useI18n();
     <article
       v-for="(item, index) in entries"
       :key="`inspiration-${item.entry.id ?? 'na'}-${item.entry.createdAt}-${index}`"
-      class="entry-card entry-card-button"
+      class="surface-group entry-card entry-card-button"
       @click="emit('open', item.entry)"
     >
       <div class="entry-header">
@@ -46,7 +46,9 @@ const { t } = useI18n();
       <p v-if="item.entry.statusSnapshot" class="status-snapshot">{{ item.entry.statusSnapshot }}</p>
     </article>
   </div>
-  <p v-else-if="!loading && !loadError" class="muted-copy">{{ t("inspiration.list.empty") }}</p>
+  <div v-else-if="!loading && !loadError" class="surface-group">
+    <p class="muted-copy">{{ t("inspiration.list.empty") }}</p>
+  </div>
   <div v-if="entries.length && hasMoreEntries" class="entry-list-actions">
     <Button
       :label="t('inspiration.list.loadMore')"

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import Button from "primevue/button";
 import { ImagePlus } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
-defineProps<{
+const props = defineProps<{
   coverImageDataUrl: string;
+  configIssues: string[];
   submitting: boolean;
   uploadPending: boolean;
 }>();
@@ -17,6 +18,11 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const coverInput = ref<HTMLInputElement | null>(null);
+
+const hasConfigIssues = computed(() => props.configIssues.length > 0);
+const configIssuesTooltip = computed(() =>
+  props.configIssues.length ? props.configIssues.join("\n") : t("inspiration.configIssues"),
+);
 </script>
 
 <template>
@@ -43,10 +49,16 @@ const coverInput = ref<HTMLInputElement | null>(null);
         <template #icon><ImagePlus :size="16" /></template>
       </Button>
     </div>
-    <Button
-      :label="t('inspiration.buttons.submit')"
-      :loading="submitting || uploadPending"
-      @click="emit('submit')"
-    />
+    <span
+      v-tooltip.top="{ value: configIssuesTooltip, disabled: !hasConfigIssues }"
+      class="action-tooltip-wrap"
+    >
+      <Button
+        :label="t('inspiration.buttons.submit')"
+        :loading="submitting || uploadPending"
+        :disabled="hasConfigIssues"
+        @click="emit('submit')"
+      />
+    </span>
   </div>
 </template>

@@ -2,7 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
-import { ArrowUpRight } from "@lucide/vue";
+import { ArrowUpRight, Info } from "@lucide/vue";
 
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -70,11 +70,14 @@ async function handleCheckForUpdate() {
 </script>
 
 <template>
-  <section class="panel">
+  <section class="ui-section panel">
     <div class="panel-heading">
-      <h3>{{ t("settings.about.title") }}</h3>
+      <div class="card-title-group">
+        <span class="card-icon"><Info :size="16" /></span>
+        <h3>{{ t("settings.about.title") }}</h3>
+      </div>
     </div>
-    <div class="setting-list">
+    <div class="surface-group setting-list">
       <div class="setting-row">
         <div class="setting-copy">
           <span>{{ t("settings.about.version") }}</span>

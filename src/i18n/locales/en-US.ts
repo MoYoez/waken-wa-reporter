@@ -125,6 +125,7 @@ const enUS = {
       inspiration: { title: "Inspiration" },
       activity: { title: "Manual" },
       realtime: { title: "Logs" },
+      extensions: { title: "Extensions" },
       settings: { title: "Settings" },
     },
     status: {
@@ -266,6 +267,12 @@ const enUS = {
       uninstall: "Uninstall",
       listSeparator: ", ",
       settings: "Plugin settings",
+      configure: "Configure",
+      backToList: "Back to extensions",
+      installed: "Installed plugins",
+      emptyList: "No plugins installed yet. Import one below via URL or local file.",
+      disabledHint: "Enable plugins to install and manage WASM extensions.",
+      livePanel: "Extension panel",
       forceRewrite: "Force rewrite",
       siteCss: "Site style",
       notMounted: "Not found on this device, not mounted",
@@ -332,6 +339,7 @@ const enUS = {
     retry: "Check again",
     setupRequired: "Finish the connection in Settings first.",
     now: {
+      title: "Current activity",
       paused: "Not syncing",
       idle: "No activity",
       screenLocked: "Screen locked",

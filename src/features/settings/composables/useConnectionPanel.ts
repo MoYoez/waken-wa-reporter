@@ -4,9 +4,9 @@ import { useToast } from "primevue/usetoast";
 
 import {
   cancelImportQrCodeScan,
+  getConnectionFieldIssues,
   parseImportedIntegrationConfig,
   scanImportQrCode,
-  validateConfig,
 } from "@/lib/api";
 import { readDevicePlatform } from "@/lib/deviceInfo";
 import { useBrowserAuthorization } from "@/features/settings/composables/useBrowserAuthorization";
@@ -36,7 +36,7 @@ export function useConnectionPanel(
   const isNativeNotice = computed(() => !props.capabilities.realtimeReporter);
   const { notify } = createNotifier(toast, () => isNativeNotice.value);
 
-  const issues = computed(() => validateConfig(props.modelValue, props.capabilities));
+  const fieldIssues = computed(() => getConnectionFieldIssues(props.modelValue));
   const reporterSupported = computed(() => props.capabilities.realtimeReporter);
   const qrScanSupported = computed(() => props.capabilities.qrImport);
   const isOnboarding = computed(() => props.variant === "onboarding");
@@ -152,7 +152,7 @@ export function useConnectionPanel(
     importConfig,
     importPayload,
     isOnboarding,
-    issues,
+    fieldIssues,
     qrScanInProgress,
     qrScanSupported,
     reporterSupported,

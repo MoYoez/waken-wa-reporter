@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import ToggleSwitch from "primevue/toggleswitch";
+import { Bell } from "@lucide/vue";
 import HelpTip from "@/app/components/HelpTip.vue";
 import { useI18n } from "vue-i18n";
 
@@ -21,11 +22,14 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <section class="panel">
+  <section class="ui-section panel">
     <div class="panel-heading">
-      <h3>{{ t("settings.notification.title") }}</h3>
+      <div class="card-title-group">
+        <span class="card-icon"><Bell :size="16" /></span>
+        <h3>{{ t("settings.notification.title") }}</h3>
+      </div>
     </div>
-    <div class="setting-list">
+    <div class="surface-group setting-list">
       <div class="setting-row">
         <div class="setting-copy">
           <div class="setting-name">

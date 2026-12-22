@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { History } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
 import { formatCompactDateTime } from "@/lib/dateTime";
@@ -16,15 +17,18 @@ const { t, locale } = useI18n();
 </script>
 
 <template>
-  <section v-if="recentPresets.length" class="panel">
+  <section v-if="recentPresets.length" class="ui-section panel">
     <div class="panel-heading">
-      <h3>{{ t("activity.recent") }}</h3>
+      <div class="card-title-group">
+        <span class="card-icon"><History :size="16" /></span>
+        <h3>{{ t("activity.recent") }}</h3>
+      </div>
     </div>
     <div class="preset-grid">
       <button
         v-for="preset in recentPresets"
         :key="`${preset.process_name}-${preset.lastUsedAt}`"
-        class="preset-card"
+        class="surface-group preset-card"
         type="button"
         @click="$emit('selectPreset', preset)"
       >

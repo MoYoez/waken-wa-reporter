@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { ScrollText } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import Dialog from "primevue/dialog";
 import Paginator from "primevue/paginator";
@@ -44,26 +45,35 @@ watch(
     <header class="page-header">
       <h2>{{ t("app.sections.realtime.title") }}</h2>
       <div class="page-actions">
-        <span class="status" :data-tone="snapshot.running ? 'ok' : 'off'">
+        <span class="status-pill" :data-tone="snapshot.running ? 'ok' : 'off'">
           {{ snapshot.running ? t("app.status.syncing") : t("app.status.paused") }}
         </span>
       </div>
     </header>
 
-    <section class="panel">
-      <template v-if="snapshot.logs.length">
-        <ReporterLogList :logs="pagedLogs" @open="selectedLog = $event" />
-        <Paginator
-          v-if="snapshot.logs.length > PAGE_SIZE"
-          :first="first"
-          :rows="PAGE_SIZE"
-          :total-records="snapshot.logs.length"
-          template="PrevPageLink CurrentPageReport NextPageLink"
-          current-page-report-template="{first} - {last} / {totalRecords}"
-          @page="first = $event.first"
-        />
-      </template>
-      <p v-else class="muted-copy">{{ t("realtime.empty") }}</p>
+    <section class="ui-section panel">
+      <div class="panel-heading">
+        <div class="card-title-group">
+          <span class="card-icon"><ScrollText :size="16" /></span>
+          <h3>{{ t("app.sections.realtime.title") }}</h3>
+        </div>
+        <small v-if="snapshot.logs.length">{{ snapshot.logs.length }}</small>
+      </div>
+      <div class="surface-group">
+        <template v-if="snapshot.logs.length">
+          <ReporterLogList :logs="pagedLogs" @open="selectedLog = $event" />
+          <Paginator
+            v-if="snapshot.logs.length > PAGE_SIZE"
+            :first="first"
+            :rows="PAGE_SIZE"
+            :total-records="snapshot.logs.length"
+            template="PrevPageLink CurrentPageReport NextPageLink"
+            current-page-report-template="{first} - {last} / {totalRecords}"
+            @page="first = $event.first"
+          />
+        </template>
+        <p v-else class="muted-copy">{{ t("realtime.empty") }}</p>
+      </div>
     </section>
 
     <Dialog

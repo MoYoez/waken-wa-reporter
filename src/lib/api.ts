@@ -42,5 +42,6 @@ export {
   setAutostartEnabled,
 } from "./api/autostart";
 export {
+  getConnectionFieldIssues,
   validateConfig,
 } from "./api/validation";

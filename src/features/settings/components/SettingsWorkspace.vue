@@ -5,7 +5,6 @@ import { useI18n } from "vue-i18n";
 import ConnectionPanel from "@/features/settings/components/ConnectionPanel.vue";
 import SettingsAboutCard from "@/features/settings/components/SettingsAboutCard.vue";
 import SettingsAndroidNotificationCard from "@/features/settings/components/SettingsAndroidNotificationCard.vue";
-import SettingsPluginsCard from "@/features/settings/components/SettingsPluginsCard.vue";
 import SettingsGeneralCard from "@/features/settings/components/SettingsGeneralCard.vue";
 import SettingsReporterCard from "@/features/settings/components/SettingsReporterCard.vue";
 import { useSettingsWorkspace } from "@/features/settings/composables/useSettingsWorkspace";
@@ -85,9 +84,6 @@ onMounted(() => {
   window.addEventListener("focus", handleWindowFocus);
 });
 
-// Trigger the initial Android-only permission refresh as soon as the platform
-// detection promise resolves. Using onMounted alone races against the async
-// readDevicePlatform() IPC and would skip the initial refresh.
 watch(
   isAndroid,
   (value) => {
@@ -112,62 +108,63 @@ onBeforeUnmount(() => {
       <h2>{{ t("app.sections.settings.title") }}</h2>
     </header>
 
-    <ConnectionPanel
-      :model-value="modelValue"
-      :capabilities="capabilities"
-      :verified-generated-hash-key="verifiedGeneratedHashKey"
-      @update:model-value="emit('update:modelValue', $event)"
-      @imported="emit('imported', $event)"
-    />
+    <div class="card-zone card-zone--settings">
+      <div class="card-flex-row card-flex-row--primary">
+        <ConnectionPanel
+          class="card-slot card-slot--wide"
+          :model-value="modelValue"
+          :capabilities="capabilities"
+          :verified-generated-hash-key="verifiedGeneratedHashKey"
+          @update:model-value="emit('update:modelValue', $event)"
+          @imported="emit('imported', $event)"
+        />
 
-    <SettingsReporterCard
-      v-if="reporterSupported"
-      :model-value="modelValue"
-      :netease-media-source-supported="capabilities.neteaseNativeSmtc"
-      :self-test-supported="selfTestSupported"
-      :self-test-loading="selfTestLoading"
-      :accessibility-permission-loading="accessibilityPermissionLoading"
-      :self-test-cards="selfTestCards"
-      :self-test-hint-key="selfTestPlatformHintKey"
-      @update-fields="updateFields"
-      @self-test="handleSelfTest"
-      @request-permission="handleRequestPermission"
-    />
-
-    <SettingsAndroidNotificationCard
-      v-if="isAndroid"
-      :enabled="modelValue.androidReporterNotificationEnabled"
-      :permission-granted="androidReporterNotificationPermissionGranted"
-      :permission-loading="androidNotificationPermissionLoading"
-      :ignoring-battery-optimizations="androidPermissionStatus?.ignoringBatteryOptimizations"
-      @open-battery-settings="handleOpenAndroidBatterySettings"
-      @update-enabled="updateField('androidReporterNotificationEnabled', $event)"
-      @request-permission="handleRequestAndroidReporterNotificationPermission"
-    />
-
-    <SettingsGeneralCard
-      :locale="props.locale"
-      :locale-restart-required="localeRestartRequired"
-      :restarting="restarting"
-      :autostart-supported="autostartSupported"
-      :launch-on-startup="modelValue.launchOnStartup"
-      @update-locale="emit('update:locale', $event)"
-      @update-launch-on-startup="updateField('launchOnStartup', $event)"
-      @restart-app="emit('restartApp')"
-    />
-
-    <section v-if="capabilities.plugins" class="panel">
-      <div class="panel-heading">
-        <h3>{{ t("settings.extensions.title") }}</h3>
-      </div>
-      <div class="setting-list">
-        <SettingsPluginsCard
-          :enabled="modelValue.pluginsEnabled"
-          @update-enabled="updateField('pluginsEnabled', $event)"
+        <SettingsReporterCard
+          v-if="reporterSupported"
+          class="card-slot card-slot--wide"
+          :model-value="modelValue"
+          :netease-media-source-supported="capabilities.neteaseNativeSmtc"
+          :self-test-supported="selfTestSupported"
+          :self-test-loading="selfTestLoading"
+          :accessibility-permission-loading="accessibilityPermissionLoading"
+          :self-test-cards="selfTestCards"
+          :self-test-hint-key="selfTestPlatformHintKey"
+          @update-fields="updateFields"
+          @self-test="handleSelfTest"
+          @request-permission="handleRequestPermission"
         />
       </div>
-    </section>
 
-    <SettingsAboutCard :updater-supported="capabilities.updater" />
+      <div class="card-flex-row card-flex-row--secondary">
+        <SettingsGeneralCard
+          class="card-slot card-slot--compact"
+          :locale="props.locale"
+          :locale-restart-required="localeRestartRequired"
+          :restarting="restarting"
+          :autostart-supported="autostartSupported"
+          :launch-on-startup="modelValue.launchOnStartup"
+          @update-locale="emit('update:locale', $event)"
+          @update-launch-on-startup="updateField('launchOnStartup', $event)"
+          @restart-app="emit('restartApp')"
+        />
+
+        <SettingsAndroidNotificationCard
+          v-if="isAndroid"
+          class="card-slot card-slot--compact"
+          :enabled="modelValue.androidReporterNotificationEnabled"
+          :permission-granted="androidReporterNotificationPermissionGranted"
+          :permission-loading="androidNotificationPermissionLoading"
+          :ignoring-battery-optimizations="androidPermissionStatus?.ignoringBatteryOptimizations"
+          @open-battery-settings="handleOpenAndroidBatterySettings"
+          @update-enabled="updateField('androidReporterNotificationEnabled', $event)"
+          @request-permission="handleRequestAndroidReporterNotificationPermission"
+        />
+
+        <SettingsAboutCard
+          class="card-slot card-slot--compact"
+          :updater-supported="capabilities.updater"
+        />
+      </div>
+    </div>
   </div>
 </template>

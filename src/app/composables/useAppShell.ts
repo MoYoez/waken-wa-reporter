@@ -66,9 +66,18 @@ export function useAppShell() {
   });
   const { notify } = createNotifier(toast, () => isNativeNotice.value);
 
-  const { activeSection, visibleSections, ensureVisibleSection, selectSection } = useAppShellNavigation({
+  const pluginsSupported = computed(() => capabilities.value.plugins);
+  const {
+    activePluginId,
+    activeSection,
+    visibleSections,
+    ensureVisibleSection,
+    selectPlugin,
+    selectSection,
+  } = useAppShellNavigation({
     t: translateText,
     reporterSupported,
+    pluginsSupported,
   });
   const hasPendingSettingsChanges = computed(() => {
     const current = JSON.stringify(normalizeConfigByCapabilities(config.value));
@@ -257,6 +266,7 @@ export function useAppShell() {
   });
 
   return {
+    activePluginId,
     activeSection,
     persistedConfig,
     applyLocale,
@@ -292,6 +302,7 @@ export function useAppShell() {
     reporterSupported,
     revertPendingSettings,
     runMobileConnectivityProbe,
+    selectPlugin,
     selectSection,
     settingsRestarting,
     shouldShowOnboarding,

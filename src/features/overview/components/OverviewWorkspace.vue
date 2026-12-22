@@ -3,9 +3,22 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
 import Message from "primevue/message";
-import { Headphones, Pause, Play, RefreshCw } from "@lucide/vue";
+import {
+  Activity,
+  Cpu,
+  Globe,
+  Headphones,
+  HeartPulse,
+  Laptop,
+  Pause,
+  Play,
+  RefreshCw,
+  ScrollText,
+  Wifi,
+} from "@lucide/vue";
 
 import ReporterLogList from "@/features/realtime/components/ReporterLogList.vue";
+import { validateConfig } from "@/lib/api";
 import PluginSlot from "@/plugins/PluginSlot.vue";
 import { formatActivity } from "@/plugins/runtime";
 import { formatCompactDateTime } from "@/lib/dateTime";
@@ -83,6 +96,12 @@ const performanceLabel = computed(() => {
     : t(`connectionPanel.performance.options.${performanceMode}`);
 });
 
+const missingConfigTooltip = computed(() => {
+  if (props.readiness) return "";
+  const issues = validateConfig(props.config, props.capabilities);
+  return issues.length ? issues.join("\n") : t("overview.setupRequired");
+});
+
 const connectivity = computed(() => {
   const state = props.mobileConnectivity;
   if (state.checking) return { tone: "off", label: t("app.mobileConnectivity.checking") };
@@ -107,33 +126,40 @@ const connectivity = computed(() => {
           >
             <template #icon><Pause :size="16" /></template>
           </Button>
-          <Button
+          <span
             v-else
-            :label="t('overview.start')"
-            :loading="reporterBusy"
-            :disabled="!readiness"
-            @click="$emit('startReporter')"
+            v-tooltip.bottom="{ value: missingConfigTooltip, disabled: readiness }"
+            class="action-tooltip-wrap"
           >
-            <template #icon><Play :size="16" /></template>
-          </Button>
+            <Button
+              :label="t('overview.start')"
+              :loading="reporterBusy"
+              :disabled="!readiness"
+              @click="$emit('startReporter')"
+            >
+              <template #icon><Play :size="16" /></template>
+            </Button>
+          </span>
         </template>
-        <Button
+        <span
           v-else
-          :label="t('overview.retry')"
-          severity="secondary"
-          :loading="mobileConnectivity.checking"
-          :disabled="!readiness"
-          @click="$emit('retryMobileConnectivity')"
+          v-tooltip.bottom="{ value: missingConfigTooltip, disabled: readiness }"
+          class="action-tooltip-wrap"
         >
-          <template #icon><RefreshCw :size="16" /></template>
-        </Button>
+          <Button
+            :label="t('overview.retry')"
+            severity="secondary"
+            :loading="mobileConnectivity.checking"
+            :disabled="!readiness"
+            @click="$emit('retryMobileConnectivity')"
+          >
+            <template #icon><RefreshCw :size="16" /></template>
+          </Button>
+        </span>
       </div>
     </header>
 
     <div class="message-stack">
-      <Message v-if="!readiness" severity="warn" :closable="false">
-        {{ t("overview.setupRequired") }}
-      </Message>
       <Message v-if="reporterSupported && reporterSnapshot.lastError" severity="error" :closable="false">
         {{ reporterSnapshot.lastError }}
       </Message>
@@ -146,53 +172,88 @@ const connectivity = computed(() => {
       </Message>
     </div>
 
-    <section v-if="reporterSupported" class="now">
-      <strong>{{ nowTitle }}</strong>
-      <span v-if="reporterSnapshot.running && nowView.subtitle">{{ nowView.subtitle }}</span>
-      <span v-if="reporterSnapshot.running && nowMedia" class="now-media"><Headphones :size="15" />{{ nowMedia }}</span>
-    </section>
-
-    <PluginSlot name="overview" />
-
-    <section class="stat-grid">
-      <div class="stat">
-        <span>{{ t("overview.stats.site") }}</span>
-        <strong>{{ siteLabel }}</strong>
-      </div>
-      <div class="stat">
-        <span>{{ t("overview.stats.device") }}</span>
-        <strong>{{ config.device || none }}</strong>
-      </div>
-      <template v-if="reporterSupported">
-        <div class="stat">
-          <span>{{ t("overview.stats.heartbeat") }}</span>
-          <strong>{{ formatCompactDateTime(reporterSnapshot.lastHeartbeatAt, locale, none) }}</strong>
+    <div class="card-zone card-zone--stack">
+      <section v-if="reporterSupported" class="ui-section now-card" :data-running="reporterSnapshot.running ? '' : undefined">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-icon card-icon--accent"><Activity :size="16" /></span>
+            <h3>{{ t("overview.now.title") }}</h3>
+          </div>
+          <span class="status-pill" :data-tone="reporterSnapshot.running ? 'ok' : 'off'">
+            {{ reporterSnapshot.running ? t("app.status.syncing") : t("app.status.paused") }}
+          </span>
         </div>
-        <div class="stat">
-          <span>{{ t("overview.stats.performance") }}</span>
-          <strong>{{ performanceLabel }}</strong>
+        <div class="surface-group now">
+          <strong>{{ nowTitle }}</strong>
+          <span v-if="reporterSnapshot.running && nowView.subtitle">{{ nowView.subtitle }}</span>
+          <span v-if="reporterSnapshot.running && nowMedia" class="now-media">
+            <Headphones :size="15" />{{ nowMedia }}
+          </span>
         </div>
-      </template>
-      <div v-else class="stat">
-        <span>{{ t("overview.stats.connectivity") }}</span>
-        <strong><span class="status" :data-tone="connectivity.tone">{{ connectivity.label }}</span></strong>
-      </div>
-    </section>
+      </section>
 
-    <section v-if="reporterSupported" class="panel">
-      <div class="panel-heading">
-        <h3>{{ t("overview.recent") }}</h3>
-        <Button
-          v-if="recentLogs.length"
-          :label="t('overview.allLogs')"
-          severity="secondary"
-          text
-          size="small"
-          @click="$emit('openLogs')"
-        />
-      </div>
-      <ReporterLogList v-if="recentLogs.length" :logs="recentLogs" @open="$emit('openLogs')" />
-      <p v-else class="muted-copy">{{ t("overview.noLogs") }}</p>
-    </section>
+      <PluginSlot name="overview" />
+
+      <section class="stat-flex-deck">
+        <div class="surface-group stat-card">
+          <div class="stat-card-head">
+            <span class="stat-card-icon"><Globe :size="15" /></span>
+            <span>{{ t("overview.stats.site") }}</span>
+          </div>
+          <strong>{{ siteLabel }}</strong>
+        </div>
+        <div class="surface-group stat-card">
+          <div class="stat-card-head">
+            <span class="stat-card-icon"><Laptop :size="15" /></span>
+            <span>{{ t("overview.stats.device") }}</span>
+          </div>
+          <strong>{{ config.device || none }}</strong>
+        </div>
+        <template v-if="reporterSupported">
+          <div class="surface-group stat-card">
+            <div class="stat-card-head">
+              <span class="stat-card-icon"><HeartPulse :size="15" /></span>
+              <span>{{ t("overview.stats.heartbeat") }}</span>
+            </div>
+            <strong>{{ formatCompactDateTime(reporterSnapshot.lastHeartbeatAt, locale, none) }}</strong>
+          </div>
+          <div class="surface-group stat-card">
+            <div class="stat-card-head">
+              <span class="stat-card-icon"><Cpu :size="15" /></span>
+              <span>{{ t("overview.stats.performance") }}</span>
+            </div>
+            <strong>{{ performanceLabel }}</strong>
+          </div>
+        </template>
+        <div v-else class="surface-group stat-card">
+          <div class="stat-card-head">
+            <span class="stat-card-icon"><Wifi :size="15" /></span>
+            <span>{{ t("overview.stats.connectivity") }}</span>
+          </div>
+          <strong><span class="status" :data-tone="connectivity.tone">{{ connectivity.label }}</span></strong>
+        </div>
+      </section>
+
+      <section v-if="reporterSupported" class="ui-section panel">
+        <div class="panel-heading">
+          <div class="card-title-group">
+            <span class="card-icon"><ScrollText :size="16" /></span>
+            <h3>{{ t("overview.recent") }}</h3>
+          </div>
+          <Button
+            v-if="recentLogs.length"
+            :label="t('overview.allLogs')"
+            severity="secondary"
+            text
+            size="small"
+            @click="$emit('openLogs')"
+          />
+        </div>
+        <div class="surface-group">
+          <ReporterLogList v-if="recentLogs.length" :logs="recentLogs" @open="$emit('openLogs')" />
+          <p v-else class="muted-copy">{{ t("overview.noLogs") }}</p>
+        </div>
+      </section>
+    </div>
   </div>
 </template>

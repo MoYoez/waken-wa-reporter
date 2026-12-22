@@ -2,6 +2,7 @@
 import Button from "primevue/button";
 import Select from "primevue/select";
 import ToggleSwitch from "primevue/toggleswitch";
+import { SlidersHorizontal } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
 import HelpTip from "@/app/components/HelpTip.vue";
@@ -28,11 +29,14 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <section class="panel">
+  <section class="ui-section panel">
     <div class="panel-heading">
-      <h3>{{ t("settings.general.title") }}</h3>
+      <div class="card-title-group">
+        <span class="card-icon"><SlidersHorizontal :size="16" /></span>
+        <h3>{{ t("settings.general.title") }}</h3>
+      </div>
     </div>
-    <div class="setting-list">
+    <div class="surface-group setting-list">
       <div class="setting-row setting-row--field">
         <div class="setting-copy"><span>{{ t("settings.general.language") }}</span></div>
         <Select

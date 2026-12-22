@@ -2,15 +2,17 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
-import { PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
+import { PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "@lucide/vue";
 
-import type { AppSection, SectionNavItem } from "@/app/types";
+import type { AppSection, PluginNavItem, SectionNavItem } from "@/app/types";
 
 const COLLAPSED_STORAGE_KEY = "waken-wa:sidebar-collapsed";
 
 const props = defineProps<{
   visibleSections: SectionNavItem[];
   activeSection: AppSection;
+  pluginTabs: PluginNavItem[];
+  activePluginId: string | null;
   readiness: boolean;
   reporterSupported: boolean;
   reporterRunning: boolean;
@@ -18,6 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [section: AppSection];
+  selectPlugin: [pluginId: string];
 }>();
 
 const { t } = useI18n();
@@ -56,19 +59,45 @@ const status = computed(() => {
     </div>
 
     <nav class="nav-stack">
-      <button
-        v-for="section in visibleSections"
-        :key="section.key"
-        v-tooltip.right="{ value: section.title, disabled: !collapsed }"
-        class="nav-item"
-        :class="{ active: section.key === activeSection }"
-        type="button"
-        :aria-label="section.title"
-        @click="emit('select', section.key)"
-      >
-        <component :is="section.icon" :size="18" />
-        <span v-if="!collapsed">{{ section.title }}</span>
-      </button>
+      <template v-for="section in visibleSections" :key="section.key">
+        <button
+          v-tooltip.right="{ value: section.title, disabled: !collapsed }"
+          class="nav-item"
+          :class="{
+            active:
+              section.key === activeSection &&
+              (section.key !== 'extensions' || activePluginId === null),
+          }"
+          type="button"
+          :aria-label="section.title"
+          @click="emit('select', section.key)"
+        >
+          <component :is="section.icon" :size="18" />
+          <span v-if="!collapsed">{{ section.title }}</span>
+        </button>
+
+        <div
+          v-if="section.key === 'extensions' && pluginTabs.length"
+          class="nav-sub-stack"
+          :aria-label="t('settings.plugins.settings')"
+        >
+          <button
+            v-for="plugin in pluginTabs"
+            :key="plugin.id"
+            v-tooltip.right="{ value: plugin.title, disabled: !collapsed }"
+            class="nav-item nav-item--sub"
+            :class="{
+              active: activeSection === 'extensions' && activePluginId === plugin.id,
+            }"
+            type="button"
+            :aria-label="plugin.title"
+            @click="emit('selectPlugin', plugin.id)"
+          >
+            <SlidersHorizontal :size="15" />
+            <span v-if="!collapsed">{{ plugin.title }}</span>
+          </button>
+        </div>
+      </template>
     </nav>
 
     <div class="sidebar-status">
