@@ -26,7 +26,7 @@ const checkResult = ref<
   | { kind: "error"; message: string }
 >({ kind: "idle" });
 
-const CLIENT_REPO = "https://github.com/MoYoez/waken-wa-reporter";
+const CLIENT_REPO = "https://github.com/Waken-Wa/waken-wa-reporter";
 const SERVER_REPO = "https://github.com/MoYoez/Waken-Wa";
 
 onMounted(async () => {
@@ -100,7 +100,7 @@ async function handleCheckForUpdate() {
       <div class="setting-row">
         <div class="setting-copy"><span>{{ t("settings.about.client") }}</span></div>
         <button type="button" class="setting-link" @click="openExternal(CLIENT_REPO)">
-          <span>MoYoez/waken-wa-reporter</span>
+          <span>Waken-Wa/waken-wa-reporter</span>
           <ArrowUpRight :size="14" aria-hidden="true" />
         </button>
       </div>

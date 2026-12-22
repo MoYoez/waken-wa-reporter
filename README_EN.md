@@ -10,10 +10,10 @@
   <h2 align="center">Waken-Wa Reporter💫</h2>
   <p align="center">v1.0.1</p>
   <p align="center">
-    <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=MoYoez/waken-wa-reporter" />
-    <img alt="License" src="https://img.shields.io/github/license/MoYoez/waken-wa-reporter" />
-    <img alt="Release" src="https://img.shields.io/github/v/release/MoYoez/waken-wa-reporter" />
-    <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/MoYoez/waken-wa-reporter/tauri-ci.yml" />
+    <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=Waken-Wa/waken-wa-reporter" />
+    <img alt="License" src="https://img.shields.io/github/license/Waken-Wa/waken-wa-reporter" />
+    <img alt="Release" src="https://img.shields.io/github/v/release/Waken-Wa/waken-wa-reporter" />
+    <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/Waken-Wa/waken-wa-reporter/tauri-ci.yml" />
   </p>
 </p>
 
@@ -85,7 +85,7 @@ On desktop, closing the window keeps the app in the tray, and it can launch at l
 
 ## Quick Start
 
-1. Download the package for your platform from [Releases](https://github.com/MoYoez/waken-wa-reporter/releases)
+1. Download the package for your platform from [Releases](https://github.com/Waken-Wa/waken-wa-reporter/releases)
 2. Copy the device integration config from the Waken-Wa dashboard
 3. Open the client and paste it during onboarding (Android can scan a QR code)
 4. Click **Start sync** on **Overview**
@@ -112,11 +112,11 @@ See [**docs/development.en.md**](./docs/development.en.md) for details.
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=moyoez%2Fwaken-wa-reporter&type=date&logscale=&legend=top-left">
+<a href="https://www.star-history.com/?repos=Waken-Wa%2Fwaken-wa-reporter&type=date&logscale=&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&theme=dark&logscale&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Waken-Wa/waken-wa-reporter&type=date&theme=dark&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Waken-Wa/waken-wa-reporter&type=date&logscale&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=Waken-Wa/waken-wa-reporter&type=date&logscale&legend=top-left" />
  </picture>
 </a>
 

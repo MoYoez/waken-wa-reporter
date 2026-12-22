@@ -12,7 +12,7 @@ One executable and a `mint.yaml`. mint reports the app you are using to Waken-Wa
 
 ## Download
 
-Get `mint-<version>-<target>` from [Releases](https://github.com/MoYoez/waken-wa-reporter/releases):
+Get `mint-<version>-<target>` from [Releases](https://github.com/Waken-Wa/waken-wa-reporter/releases):
 
 | Platform | File |
 | --- | --- |

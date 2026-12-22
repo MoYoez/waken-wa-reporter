@@ -10,10 +10,10 @@
   <h2 align="center">Waken-Wa Reporter💫</h2>
   <p align="center">v1.0.1</p>
   <p align="center">
-    <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=MoYoez/waken-wa-reporter" />
-    <img alt="License" src="https://img.shields.io/github/license/MoYoez/waken-wa-reporter" />
-    <img alt="Release" src="https://img.shields.io/github/v/release/MoYoez/waken-wa-reporter" />
-    <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/MoYoez/waken-wa-reporter/tauri-ci.yml" />
+    <img alt="visitors" src="https://visitor-badge.laobi.icu/badge?page_id=Waken-Wa/waken-wa-reporter" />
+    <img alt="License" src="https://img.shields.io/github/license/Waken-Wa/waken-wa-reporter" />
+    <img alt="Release" src="https://img.shields.io/github/v/release/Waken-Wa/waken-wa-reporter" />
+    <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/Waken-Wa/waken-wa-reporter/tauri-ci.yml" />
   </p>
 </p>
 
@@ -85,7 +85,7 @@
 
 ## 快速开始
 
-1. 前往 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) 下载对应平台的安装包
+1. 前往 [Releases](https://github.com/Waken-Wa/waken-wa-reporter/releases) 下载对应平台的安装包
 2. 在 Waken-Wa 后台复制设备的接入配置
 3. 打开客户端，在引导中粘贴导入（Android 可扫码）
 4. 在「概览」点击「开始同步」
@@ -112,11 +112,11 @@ pnpm tauri dev
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=moyoez%2Fwaken-wa-reporter&type=date&logscale=&legend=top-left">
+<a href="https://www.star-history.com/?repos=Waken-Wa%2Fwaken-wa-reporter&type=date&logscale=&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&theme=dark&logscale&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=moyoez/waken-wa-reporter&type=date&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Waken-Wa/waken-wa-reporter&type=date&theme=dark&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Waken-Wa/waken-wa-reporter&type=date&logscale&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=Waken-Wa/waken-wa-reporter&type=date&logscale&legend=top-left" />
  </picture>
 </a>
 

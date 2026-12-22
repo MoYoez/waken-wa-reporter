@@ -12,7 +12,7 @@
 
 ## 下载
 
-在 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) 下载 `mint-<版本>-<平台>`：
+在 [Releases](https://github.com/Waken-Wa/waken-wa-reporter/releases) 下载 `mint-<版本>-<平台>`：
 
 | 平台 | 文件 |
 | --- | --- |

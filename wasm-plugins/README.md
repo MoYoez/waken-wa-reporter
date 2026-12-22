@@ -5,7 +5,7 @@
 
 # 官方插件
 
-Waken-Wa Reporter 的官方 WASM 插件，单独发布在 [Releases](https://github.com/MoYoez/waken-wa-reporter/releases)，在「设置 → 扩展 → 插件」安装。插件机制、权限和开发方式见 [`docs/plugins.md`](../docs/plugins.md)。
+Waken-Wa Reporter 的官方 WASM 插件，单独发布在 [Releases](https://github.com/Waken-Wa/waken-wa-reporter/releases)，在「设置 → 扩展 → 插件」安装。插件机制、权限和开发方式见 [`docs/plugins.md`](../docs/plugins.md)。
 
 | 插件 | 文件 | 作用 |
 | --- | --- | --- |

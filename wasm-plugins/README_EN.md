@@ -5,7 +5,7 @@
 
 # Official plugins
 
-Official WASM plugins for Waken-Wa Reporter. They are released separately on [Releases](https://github.com/MoYoez/waken-wa-reporter/releases) and installed under **Settings → Extensions → Plugins**. See [`docs/plugins.en.md`](../docs/plugins.en.md) for how plugins, permissions, and development work.
+Official WASM plugins for Waken-Wa Reporter. They are released separately on [Releases](https://github.com/Waken-Wa/waken-wa-reporter/releases) and installed under **Settings → Extensions → Plugins**. See [`docs/plugins.en.md`](../docs/plugins.en.md) for how plugins, permissions, and development work.
 
 | Plugin | File | What it does |
 | --- | --- | --- |
