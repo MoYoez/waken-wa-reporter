@@ -582,6 +582,10 @@ impl PluginHost {
         self.errors.write().unwrap().insert(id.to_string(), message);
     }
 
+    fn clear_error(&self, id: &str) {
+        self.errors.write().unwrap().remove(id);
+    }
+
     /// Calls `hook` on an enabled plugin that declares it. `Ok(None)` means the
     /// plugin does not take part; failures are recorded on the plugin and returned.
     fn call(
@@ -604,11 +608,17 @@ impl PluginHost {
             .and_then(|output| {
                 serde_json::from_str::<Value>(output).map_err(|error| error.to_string())
             });
-        result.map(Some).map_err(|error| {
-            let message = format!("{}: {error}", hook.export());
-            self.record_error(&plugin.manifest.id, message.clone());
-            format!("{}: {message}", plugin.manifest.id)
-        })
+        match result {
+            Ok(value) => {
+                self.clear_error(&plugin.manifest.id);
+                Ok(Some(value))
+            }
+            Err(error) => {
+                let message = format!("{}: {error}", hook.export());
+                self.record_error(&plugin.manifest.id, message.clone());
+                Err(format!("{}: {message}", plugin.manifest.id))
+            }
+        }
     }
 
     fn provide(&self, plugin: &LoadedPlugin, input: &Value) -> Result<Option<Value>, String> {
@@ -916,48 +926,65 @@ fn apply_status(snapshot: &mut ForegroundSnapshot, status: &Value) {
     }
 }
 
+#[derive(Default)]
+pub struct PluginProcessOutcome {
+    pub skip: bool,
+    pub metadata: Map<String, Value>,
+    pub errors: Vec<String>,
+}
+
 /// Sample hooks: `provide`, then `transform`, then `metadata`, over one sample.
-/// Returns whether to skip the sample and the metadata to merge into the report.
+/// Isolates individual plugin failures so a broken or timed-out plugin never
+/// silently stalls native reporting.
 pub fn process(
     snapshot: &mut ForegroundSnapshot,
     force_rewrite_only: bool,
-) -> Result<(bool, Map<String, Value>), String> {
+) -> PluginProcessOutcome {
+    let mut outcome = PluginProcessOutcome::default();
     let Some(host) = host() else {
-        return Ok((false, Map::new()));
+        return outcome;
     };
     let plugins = host.snapshot();
     for plugin in &plugins {
         if force_rewrite_only && !plugin.manifest.force_rewrite {
             continue;
         }
-        if let Some(status) = host.provide(plugin, &activity_input(snapshot))? {
-            apply_status(snapshot, &status);
+        match host.provide(plugin, &activity_input(snapshot)) {
+            Ok(Some(status)) => apply_status(snapshot, &status),
+            Ok(None) => {}
+            Err(error) => outcome.errors.push(error),
         }
     }
     for plugin in &plugins {
         if force_rewrite_only && !plugin.manifest.force_rewrite {
             continue;
         }
-        if let Some(output) = host.call(plugin, Hook::Transform, &activity_input(snapshot))? {
-            if output.get("skip").and_then(Value::as_bool) == Some(true) {
-                return Ok((true, Map::new()));
+        match host.call(plugin, Hook::Transform, &activity_input(snapshot)) {
+            Ok(Some(output)) => {
+                if output.get("skip").and_then(Value::as_bool) == Some(true) {
+                    outcome.skip = true;
+                    return outcome;
+                }
+                apply_status(snapshot, &output);
             }
-            apply_status(snapshot, &output);
+            Ok(None) => {}
+            Err(error) => outcome.errors.push(error),
         }
     }
     if force_rewrite_only {
-        return Ok((false, Map::new()));
+        return outcome;
     }
-    let mut metadata = Map::new();
     for plugin in &plugins {
-        if let Some(Value::Object(mut fields)) =
-            host.call(plugin, Hook::Metadata, &activity_input(snapshot))?
-        {
-            inject_site_card_css(plugin, &mut fields);
-            metadata.extend(fields);
+        match host.call(plugin, Hook::Metadata, &activity_input(snapshot)) {
+            Ok(Some(Value::Object(mut fields))) => {
+                inject_site_card_css(plugin, &mut fields);
+                outcome.metadata.extend(fields);
+            }
+            Ok(_) => {}
+            Err(error) => outcome.errors.push(error),
         }
     }
-    Ok((false, metadata))
+    outcome
 }
 
 /// Outcome of the `before_action` chain.

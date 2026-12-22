@@ -568,6 +568,9 @@ const enUS = {
     mediaReadFailed: {
       title: "Failed to read media information",
     },
+    pluginFailed: {
+      title: "Plugin execution failed",
+    },
     activityHeartbeat: {
       title: "Activity heartbeat",
       detail: "{processName} / {processTitle}",

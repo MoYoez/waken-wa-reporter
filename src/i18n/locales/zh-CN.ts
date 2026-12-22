@@ -568,6 +568,9 @@ const zhCN = {
     mediaReadFailed: {
       title: "媒体信息读取失败",
     },
+    pluginFailed: {
+      title: "插件执行失败",
+    },
     activityHeartbeat: {
       title: "活动心跳",
       detail: "{processName} / {processTitle}",

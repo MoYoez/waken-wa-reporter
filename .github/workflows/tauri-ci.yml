@@ -232,7 +232,7 @@ jobs:
             runs_on: '["self-hosted", "linux", "x64", "waken-wa"]'
             platform: windows
             arch: x64
-            tauri_args: --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+            tauri_args: --runner cargo-xwin --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows-nsis.conf.json
             rustc_wrapper: ""
           - name: macos
             runs_on: '"macos-latest"'
