@@ -265,8 +265,8 @@ jobs:
           releaseBody: ${{ format('Release {0}', github.ref_name) }}
           releaseCommitish: ${{ github.sha }}
           prerelease: false
-          uploadUpdaterJson: true
-          releaseAssetNamePattern: ${{ env.APP_BASENAME }}-[version]-${{ matrix.platform }}-${{ matrix.arch }}[ext]
+          includeUpdaterJson: true
+          assetNamePattern: ${{ env.APP_BASENAME }}-[version]-${{ matrix.platform }}-${{ matrix.arch }}[ext]
 
       - name: rename-desktop-packages
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
