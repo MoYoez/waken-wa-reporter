@@ -8,6 +8,8 @@ use std::{
     mem::size_of,
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
+    thread,
+    time::{Duration, Instant},
 };
 
 use serde_json::json;
@@ -20,6 +22,8 @@ use crate::models::{NeteaseMediaSource, PlatformSelfTestResult};
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 #[cfg(target_os = "windows")]
 use image::{codecs::png::PngEncoder, ColorType, ImageEncoder};
+#[cfg(target_os = "windows")]
+use windows_future::{AsyncStatus, IAsyncOperation};
 
 #[cfg(target_os = "windows")]
 use windows::{
@@ -76,6 +80,10 @@ std::thread_local! {
 }
 
 const APP_ICON_SIZE: i32 = 256;
+#[cfg(target_os = "windows")]
+const WINRT_ASYNC_TIMEOUT: Duration = Duration::from_secs(3);
+#[cfg(target_os = "windows")]
+const WINRT_ASYNC_POLL_INTERVAL: Duration = Duration::from_millis(10);
 #[cfg(target_os = "windows")]
 const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
     fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
@@ -227,6 +235,32 @@ fn init_com_for_media() -> Result<ComInitGuard, String> {
 }
 
 #[cfg(target_os = "windows")]
+fn join_async_operation<T: windows::core::RuntimeType + 'static>(
+    operation: IAsyncOperation<T>,
+    error_prefix: &str,
+) -> Result<T, String> {
+    let deadline = Instant::now() + WINRT_ASYNC_TIMEOUT;
+    loop {
+        let status = operation
+            .Status()
+            .map_err(|error| format!("{error_prefix}：{error}"))?;
+        if status != AsyncStatus::Started {
+            return operation
+                .GetResults()
+                .map_err(|error| format!("{error_prefix}：{error}"));
+        }
+        if Instant::now() >= deadline {
+            let _ = operation.Cancel();
+            return Err(format!(
+                "{error_prefix}：等待超过 {} 秒。",
+                WINRT_ASYNC_TIMEOUT.as_secs()
+            ));
+        }
+        thread::sleep(WINRT_ASYNC_POLL_INTERVAL);
+    }
+}
+
+#[cfg(target_os = "windows")]
 fn get_cached_media_session_manager(
 ) -> Result<GlobalSystemMediaTransportControlsSessionManager, String> {
     MEDIA_SESSION_MANAGER.with(|cache| {
@@ -236,9 +270,7 @@ fn get_cached_media_session_manager(
 
         let request = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
             .map_err(|error| format!("请求媒体会话管理器失败：{error}"))?;
-        let manager = request
-            .join()
-            .map_err(|error| format!("获取媒体会话管理器失败：{error}"))?;
+        let manager = join_async_operation(request, "获取媒体会话管理器失败")?;
 
         *cache.borrow_mut() = Some(manager.clone());
         Ok(manager)
@@ -253,11 +285,10 @@ fn clear_cached_media_session_manager() {
 }
 
 fn read_media_properties(session: &MediaSession) -> Result<MediaProperties, String> {
-    session
+    let request = session
         .TryGetMediaPropertiesAsync()
-        .map_err(|error| format!("请求媒体属性失败：{error}"))?
-        .join()
-        .map_err(|error| format!("读取媒体属性失败：{error}"))
+        .map_err(|error| format!("请求媒体属性失败：{error}"))?;
+    join_async_operation(request, "读取媒体属性失败")
 }
 
 fn select_netease_session(
@@ -659,9 +690,7 @@ fn read_media_artwork(properties: &MediaProperties) -> Result<String, String> {
     let request = thumbnail
         .OpenReadAsync()
         .map_err(|e| format!("请求媒体缩略图流失败：{e}"))?;
-    let stream = request
-        .join()
-        .map_err(|e| format!("读取媒体缩略图流失败：{e}"))?;
+    let stream = join_async_operation(request, "读取媒体缩略图流失败")?;
 
     let size = stream
         .Size()
@@ -678,9 +707,7 @@ fn read_media_artwork(properties: &MediaProperties) -> Result<String, String> {
     let request = reader
         .LoadAsync(size)
         .map_err(|e| format!("请求缩略图缓冲区失败：{e}"))?;
-    request
-        .join()
-        .map_err(|e| format!("读取缩略图缓冲区失败：{e}"))?;
+    join_async_operation(request, "读取缩略图缓冲区失败")?;
 
     let mut bytes = vec![0u8; size as usize];
     reader
@@ -1090,9 +1117,7 @@ fn read_stream_reference_data_url(
     let request = reference
         .OpenReadAsync()
         .map_err(|error| format!("请求应用图标流失败：{error}"))?;
-    let stream = request
-        .join()
-        .map_err(|error| format!("读取应用图标流失败：{error}"))?;
+    let stream = join_async_operation(request, "读取应用图标流失败")?;
 
     let size = stream
         .Size()
@@ -1109,9 +1134,7 @@ fn read_stream_reference_data_url(
     let request = reader
         .LoadAsync(size)
         .map_err(|error| format!("请求应用图标缓冲区失败：{error}"))?;
-    request
-        .join()
-        .map_err(|error| format!("加载应用图标缓冲区失败：{error}"))?;
+    join_async_operation(request, "加载应用图标缓冲区失败")?;
 
     let mut bytes = vec![0u8; size as usize];
     reader
