@@ -356,6 +356,9 @@ fn info(
 }
 
 struct LoadedPlugin {
+    /// Actual folder on disk under `plugins/`; may differ from `manifest.id`
+    /// when a user extracts a versioned archive such as `ai-agent-status-1.0.0`.
+    dir: PathBuf,
     manifest: PluginManifest,
     values: Map<String, Value>,
     /// `None` until the current permissions are approved.
@@ -433,17 +436,48 @@ fn host() -> Option<&'static Arc<PluginHost>> {
 
 impl PluginHost {
     fn reload(&self) {
-        let mut loaded = Vec::new();
+        let mut loaded: Vec<Arc<LoadedPlugin>> = Vec::new();
         let mut errors = BTreeMap::new();
         if let Ok(entries) = std::fs::read_dir(&self.dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                let folder = entry.file_name().to_string_lossy().to_string();
-                if !path.is_dir() || folder.starts_with('.') {
-                    continue;
-                }
+            let mut dirs: Vec<PathBuf> = entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.is_dir()
+                        && path
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .is_some_and(|name| !name.starts_with('.'))
+                })
+                .collect();
+            dirs.sort();
+            for path in dirs {
+                let folder = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().to_string())
+                    .unwrap_or_default();
                 match load_plugin(&path, &self.app) {
-                    Ok(plugin) => loaded.push(Arc::new(plugin)),
+                    Ok(plugin) => {
+                        if let Some(existing) = loaded
+                            .iter()
+                            .find(|item| item.manifest.id == plugin.manifest.id)
+                        {
+                            let existing_folder = existing
+                                .dir
+                                .file_name()
+                                .map(|name| name.to_string_lossy().to_string())
+                                .unwrap_or_default();
+                            errors.insert(
+                                folder,
+                                format!(
+                                    "duplicate plugin id '{}' (already loaded from '{}')",
+                                    plugin.manifest.id, existing_folder
+                                ),
+                            );
+                        } else {
+                            loaded.push(Arc::new(plugin));
+                        }
+                    }
                     Err(error) => {
                         errors.insert(folder, error);
                     }
@@ -464,6 +498,16 @@ impl PluginHost {
             .into_iter()
             .find(|plugin| plugin.manifest.id == id)
             .ok_or_else(|| format!("plugin not found: {id}"))
+    }
+
+    /// Resolves a plugin's directory on disk by loaded manifest id first, falling
+    /// back to a safe single-segment folder name under `plugins/` (for broken
+    /// folders shown in the UI by folder name or folders not yet reloaded).
+    fn resolve_dir(&self, id: &str) -> Result<PathBuf, String> {
+        if let Ok(plugin) = self.find(id) {
+            return Ok(plugin.dir.clone());
+        }
+        resolve_single_folder(&self.dir, id).ok_or_else(|| format!("plugin not found: {id}"))
     }
 
     fn record_error(&self, id: &str, message: String) {
@@ -546,6 +590,7 @@ fn load_plugin(path: &Path, app: &AppHandle) -> Result<LoadedPlugin, String> {
         None
     };
     Ok(LoadedPlugin {
+        dir: path.to_path_buf(),
         permissions_changed: approval.is_some() && !approved,
         manifest,
         values,
@@ -634,10 +679,40 @@ fn expand_path(raw: &str, values: &Map<String, Value>) -> Option<String> {
     if value.is_empty() {
         return None;
     }
-    match value.strip_prefix('~') {
-        Some(rest) => std::env::home_dir().map(|home| format!("{}{rest}", home.display())),
-        None => Some(value),
+    if value == "~" {
+        return std::env::home_dir().map(|home| home.display().to_string());
     }
+    if let Some(rest) = value
+        .strip_prefix("~/")
+        .or_else(|| value.strip_prefix("~\\"))
+    {
+        return std::env::home_dir().map(|mut home| {
+            for segment in rest
+                .split(['/', '\\'])
+                .filter(|segment| !segment.is_empty())
+            {
+                home.push(segment);
+            }
+            home.display().to_string()
+        });
+    }
+    Some(value)
+}
+
+fn resolve_single_folder(base: &Path, name: &str) -> Option<PathBuf> {
+    if name.is_empty() || name.starts_with('.') {
+        return None;
+    }
+    let mut components = Path::new(name).components();
+    let is_single = matches!(
+        (components.next(), components.next()),
+        (Some(std::path::Component::Normal(_)), None)
+    );
+    if !is_single {
+        return None;
+    }
+    let candidate = base.join(name);
+    candidate.is_dir().then_some(candidate)
 }
 
 fn read_manifest(path: &Path) -> Result<PluginManifest, String> {
@@ -1037,10 +1112,27 @@ pub fn install(file_name: &str, bytes: &[u8]) -> Result<(), String> {
     }
     write_approval(&staging, &manifest)?;
 
+    let previous_dir = host
+        .find(&manifest.id)
+        .ok()
+        .map(|plugin| plugin.dir.clone());
     let target = host.dir.join(&manifest.id);
-    if target.join(SETTINGS_FILE).exists() {
-        std::fs::copy(target.join(SETTINGS_FILE), staging.join(SETTINGS_FILE))
+    let settings_source = previous_dir
+        .as_ref()
+        .map(|dir| dir.join(SETTINGS_FILE))
+        .filter(|path| path.exists())
+        .or_else(|| {
+            let path = target.join(SETTINGS_FILE);
+            path.exists().then_some(path)
+        });
+    if let Some(settings_source) = settings_source {
+        std::fs::copy(settings_source, staging.join(SETTINGS_FILE))
             .map_err(|error| error.to_string())?;
+    }
+    if let Some(previous_dir) = previous_dir {
+        if previous_dir != target && previous_dir.exists() {
+            std::fs::remove_dir_all(&previous_dir).map_err(|error| error.to_string())?;
+        }
     }
     if target.exists() {
         std::fs::remove_dir_all(&target).map_err(|error| error.to_string())?;
@@ -1057,9 +1149,9 @@ fn write_approval(path: &Path, manifest: &PluginManifest) -> Result<(), String> 
 }
 
 pub fn uninstall(id: &str) -> Result<(), String> {
-    validate_id(id)?;
     let host = require_host()?;
-    std::fs::remove_dir_all(host.dir.join(id)).map_err(|error| error.to_string())?;
+    let path = host.resolve_dir(id)?;
+    std::fs::remove_dir_all(&path).map_err(|error| error.to_string())?;
     host.reload();
     Ok(())
 }
@@ -1068,11 +1160,13 @@ pub fn uninstall(id: &str) -> Result<(), String> {
 pub fn set_enabled(id: &str, enabled: bool) -> Result<(), String> {
     validate_id(id)?;
     let host = require_host()?;
-    let path = host.dir.join(id);
+    let path = host.resolve_dir(id)?;
     if enabled {
         write_approval(&path, &read_manifest(&path)?)?;
-    } else {
-        std::fs::remove_file(path.join(APPROVAL_FILE)).map_err(|error| error.to_string())?;
+    } else if let Err(error) = std::fs::remove_file(path.join(APPROVAL_FILE)) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            return Err(error.to_string());
+        }
     }
     host.reload();
     Ok(())
@@ -1082,7 +1176,7 @@ pub fn set_enabled(id: &str, enabled: bool) -> Result<(), String> {
 pub fn set_settings(id: &str, values: &Map<String, Value>) -> Result<(), String> {
     validate_id(id)?;
     let host = require_host()?;
-    let path = host.dir.join(id);
+    let path = host.resolve_dir(id)?;
     let manifest = read_manifest(&path)?;
     for (key, value) in values {
         let spec = manifest
@@ -1117,7 +1211,7 @@ pub fn ui_asset(id: &str, file: &str) -> Result<(Vec<u8>, &'static str), String>
     } else {
         return Err(format!("{file} is not declared in plugin.yaml"));
     };
-    let bytes = std::fs::read(host.dir.join(id).join(file)).map_err(|error| error.to_string())?;
+    let bytes = std::fs::read(plugin.dir.join(file)).map_err(|error| error.to_string())?;
     Ok((bytes, mime))
 }
 
@@ -1143,4 +1237,37 @@ pub fn serve_ui(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response
 pub fn open_dir() -> Result<(), String> {
     tauri_plugin_opener::open_path(&require_host()?.dir, None::<&str>)
         .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expand_path_normalizes_home_separators() {
+        let home = std::env::home_dir().expect("home directory available");
+        let expanded = expand_path("${WAKEN_TEST_UNSET_VAR:-~/.claude}", &Map::new())
+            .expect("fallback path expands");
+        assert_eq!(expanded, home.join(".claude").display().to_string());
+    }
+
+    #[test]
+    fn resolve_single_folder_allows_versioned_names_and_blocks_traversal() {
+        let root =
+            std::env::temp_dir().join(format!("waken-plugins-test-{}", uuid::Uuid::new_v4()));
+        let versioned = root.join("ai-agent-status-1.0.0");
+        std::fs::create_dir_all(&versioned).expect("create test folder");
+
+        assert_eq!(
+            resolve_single_folder(&root, "ai-agent-status-1.0.0"),
+            Some(versioned.clone())
+        );
+        assert_eq!(resolve_single_folder(&root, "ai-agent-status"), None);
+        assert_eq!(resolve_single_folder(&root, ".."), None);
+        assert_eq!(resolve_single_folder(&root, "../other"), None);
+        assert_eq!(resolve_single_folder(&root, ".hidden"), None);
+        assert_eq!(resolve_single_folder(&root, "a/b"), None);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
