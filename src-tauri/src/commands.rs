@@ -172,6 +172,32 @@ pub fn toggle_devtools(app: AppHandle) -> Result<ApiResult<bool>, String> {
 }
 
 #[cfg(desktop)]
+fn updater_api<T>(result: Result<T, String>) -> ApiResult<T> {
+    match result {
+        Ok(value) => ApiResult::success(200, value),
+        Err(error) => ApiResult::failure_localized::<String>(500, None, error, None, None),
+    }
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn check_app_update(
+    app: AppHandle,
+    channel: crate::models::UpdateChannel,
+) -> Result<ApiResult<crate::updater::AvailableUpdateInfo>, String> {
+    Ok(updater_api(crate::updater::check(&app, channel).await))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn install_app_update(
+    app: AppHandle,
+    channel: crate::models::UpdateChannel,
+) -> Result<ApiResult<Option<String>>, String> {
+    Ok(updater_api(crate::updater::install(&app, channel).await))
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 pub fn list_plugins() -> PluginListResult {
     Ok(ApiResult::success(200, crate::plugins::list()))

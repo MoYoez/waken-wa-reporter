@@ -179,6 +179,8 @@ onBeforeUnmount(() => {
         <SettingsAboutCard
           class="card-slot card-slot--compact"
           :updater-supported="capabilities.updater"
+          :update-channel="modelValue.updateChannel"
+          @update-channel="updateField('updateChannel', $event)"
         />
       </div>
     </div>

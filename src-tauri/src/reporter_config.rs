@@ -106,6 +106,7 @@ pub fn discover_existing_reporter_config(
             launch_on_startup: false,
             plugins_enabled: false,
             devtools_enabled: false,
+            update_channel: crate::models::UpdateChannel::Stable,
             android_reporter_notification_enabled:
                 crate::models::default_android_reporter_notification_enabled(),
         }),

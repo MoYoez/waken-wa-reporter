@@ -6,6 +6,16 @@ export type PerformanceMode = "realtime" | "balanced" | "powersave" | "custom";
 
 export type NeteaseMediaSource = "system" | "native" | "inflink";
 
+export type UpdateChannel = "stable" | "nightly";
+
+export interface AvailableUpdateInfo {
+  available: boolean;
+  channel: UpdateChannel;
+  version?: string | null;
+  notes?: string | null;
+  pubDate?: string | null;
+}
+
 export interface PerformancePresetValues {
   pollIntervalMs: number;
   heartbeatIntervalMs: number;
@@ -59,6 +69,7 @@ export interface ClientConfig {
   launchOnStartup: boolean;
   pluginsEnabled: boolean;
   devtoolsEnabled: boolean;
+  updateChannel: UpdateChannel;
   androidReporterNotificationEnabled: boolean;
 }
 

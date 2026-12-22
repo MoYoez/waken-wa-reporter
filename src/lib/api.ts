@@ -24,6 +24,8 @@ export {
   openDevtools,
   closeDevtools,
   toggleDevtools,
+  checkAppUpdate,
+  installAppUpdate,
   pluginBridgeCall,
   readDroppedPluginFile,
   restartApp,

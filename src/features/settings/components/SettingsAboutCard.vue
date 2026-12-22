@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
+import Select from "primevue/select";
 import { ArrowUpRight, Info } from "@lucide/vue";
 
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { check } from "@tauri-apps/plugin-updater";
 
-import { restartApp } from "@/lib/api";
+import HelpTip from "@/app/components/HelpTip.vue";
+import { checkAppUpdate, installAppUpdate, restartApp } from "@/lib/api";
+import type { UpdateChannel } from "@/types";
 
-defineProps<{
+const props = defineProps<{
   updaterSupported: boolean;
+  updateChannel: UpdateChannel;
+}>();
+
+const emit = defineEmits<{
+  updateChannel: [value: UpdateChannel];
 }>();
 
 const { t } = useI18n();
@@ -26,6 +33,11 @@ const checkResult = ref<
   | { kind: "error"; message: string }
 >({ kind: "idle" });
 
+const channelOptions = computed(() => [
+  { value: "stable" as const, label: t("settings.about.channels.stable") },
+  { value: "nightly" as const, label: t("settings.about.channels.nightly") },
+]);
+
 const CLIENT_REPO = "https://github.com/Waken-Wa/waken-wa-reporter";
 const SERVER_REPO = "https://github.com/MoYoez/Waken-Wa";
 
@@ -36,6 +48,15 @@ onMounted(async () => {
     version.value = "";
   }
 });
+
+watch(
+  () => props.updateChannel,
+  () => {
+    if (!checking.value) {
+      checkResult.value = { kind: "idle" };
+    }
+  },
+);
 
 async function openExternal(url: string) {
   try {
@@ -50,13 +71,21 @@ async function handleCheckForUpdate() {
   checking.value = true;
   checkResult.value = { kind: "idle" };
   try {
-    const update = await check();
-    if (!update) {
+    const channel = props.updateChannel;
+    const result = await checkAppUpdate(channel);
+    if (!result.success) {
+      throw new Error(result.error?.message || t("app.notify.updateFailedDetail"));
+    }
+    const update = result.data;
+    if (!update?.available || !update.version) {
       checkResult.value = { kind: "uptodate" };
       return;
     }
     checkResult.value = { kind: "installing", nextVersion: update.version };
-    await update.downloadAndInstall();
+    const installResult = await installAppUpdate(channel);
+    if (!installResult.success) {
+      throw new Error(installResult.error?.message || t("app.notify.updateFailedDetail"));
+    }
     await restartApp();
   } catch (error) {
     checkResult.value = {
@@ -95,6 +124,22 @@ async function handleCheckForUpdate() {
           size="small"
           :loading="checking"
           @click="handleCheckForUpdate"
+        />
+      </div>
+      <div v-if="updaterSupported" class="setting-row setting-row--field">
+        <div class="setting-copy">
+          <div class="setting-name">
+            <span>{{ t("settings.about.channel") }}</span>
+            <HelpTip :text="t('settings.about.channelHelp')" />
+          </div>
+        </div>
+        <Select
+          :model-value="updateChannel"
+          :options="channelOptions"
+          :aria-label="t('settings.about.channel')"
+          option-label="label"
+          option-value="value"
+          @update:model-value="(value) => value && emit('updateChannel', value)"
         />
       </div>
       <div class="setting-row">

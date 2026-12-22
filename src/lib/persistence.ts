@@ -80,6 +80,7 @@ export const defaultClientConfig = (): ClientConfig => ({
   launchOnStartup: false,
   pluginsEnabled: false,
   devtoolsEnabled: false,
+  updateChannel: "stable",
   androidReporterNotificationEnabled: false,
 });
 

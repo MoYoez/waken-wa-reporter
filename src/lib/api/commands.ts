@@ -15,6 +15,7 @@ import type {
   ActivityPayload,
   ApiResult,
   AndroidPermissionStatus,
+  AvailableUpdateInfo,
   ClientCapabilities,
   ClientConfig,
   ExistingReporterConfig,
@@ -26,6 +27,7 @@ import type {
   PlatformSelfTestResult,
   RealtimeReporterSnapshot,
   PluginInfo,
+  UpdateChannel,
 } from "../../types";
 import { invokeApi } from "./invoke";
 
@@ -277,6 +279,18 @@ export async function closeDevtools(): Promise<ApiResult<boolean>> {
 
 export async function toggleDevtools(): Promise<ApiResult<boolean>> {
   return invokeApi("toggle_devtools");
+}
+
+export async function checkAppUpdate(
+  channel: UpdateChannel,
+): Promise<ApiResult<AvailableUpdateInfo>> {
+  return invokeApi("check_app_update", { channel });
+}
+
+export async function installAppUpdate(
+  channel: UpdateChannel,
+): Promise<ApiResult<string | null>> {
+  return invokeApi("install_app_update", { channel });
 }
 
 export async function restartApp(): Promise<void> {

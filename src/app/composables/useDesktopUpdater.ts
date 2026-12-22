@@ -1,14 +1,14 @@
 import { watch, type Ref } from "vue";
-import { check } from "@tauri-apps/plugin-updater";
 
-import { restartApp } from "@/lib/api";
+import { checkAppUpdate, installAppUpdate, restartApp } from "@/lib/api";
 import type { NotifyPayload } from "@/lib/notify";
-import type { ClientCapabilities } from "@/types";
+import type { ClientCapabilities, ClientConfig } from "@/types";
 
 interface UseDesktopUpdaterOptions {
   t: (key: string, params?: Record<string, unknown>) => string;
   notify: (payload: NotifyPayload) => void;
   capabilities: Ref<ClientCapabilities>;
+  persistedConfig: Ref<ClientConfig>;
   hydrated: Ref<boolean>;
 }
 
@@ -25,8 +25,13 @@ export function useDesktopUpdater(options: UseDesktopUpdaterOptions) {
     checking = true;
 
     try {
-      const update = await check();
-      if (!update) {
+      const channel = options.persistedConfig.value.updateChannel;
+      const checkResult = await checkAppUpdate(channel);
+      if (!checkResult.success) {
+        throw new Error(checkResult.error?.message || options.t("app.notify.updateFailedDetail"));
+      }
+      const update = checkResult.data;
+      if (!update?.available || !update.version) {
         return;
       }
 
@@ -37,7 +42,10 @@ export function useDesktopUpdater(options: UseDesktopUpdaterOptions) {
         life: 5000,
       });
 
-      await update.downloadAndInstall();
+      const installResult = await installAppUpdate(channel);
+      if (!installResult.success) {
+        throw new Error(installResult.error?.message || options.t("app.notify.updateFailedDetail"));
+      }
 
       options.notify({
         severity: "success",

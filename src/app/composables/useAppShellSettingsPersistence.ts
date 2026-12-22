@@ -68,6 +68,7 @@ export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOp
       reportPlaybackAppIcon: Boolean(rawConfig.reportPlaybackAppIcon ?? fallback.reportPlaybackAppIcon),
       reportMediaGenre: Boolean(rawConfig.reportMediaGenre ?? fallback.reportMediaGenre),
       devtoolsEnabled: Boolean(rawConfig.devtoolsEnabled ?? fallback.devtoolsEnabled),
+      updateChannel: rawConfig.updateChannel === "nightly" ? ("nightly" as const) : ("stable" as const),
       mediaPlaySourceRules: explicitRules,
     };
     const normalizedDevice = normalizedBase.device.trim();

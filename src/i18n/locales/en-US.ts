@@ -340,6 +340,12 @@ const enUS = {
     about: {
       title: "About",
       version: "Version",
+      channel: "Update channel",
+      channelHelp: "Stable follows tagged releases; Nightly pulls the latest CI build compiled from main. Switching back to Stable lets you return to the latest release.",
+      channels: {
+        stable: "Stable",
+        nightly: "Nightly (latest build)",
+      },
       client: "Client",
       server: "Server",
       checkUpdate: "Check for updates",

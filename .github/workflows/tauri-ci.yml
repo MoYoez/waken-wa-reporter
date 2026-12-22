@@ -98,6 +98,57 @@ jobs:
       - name: check-frontend-build
         run: pnpm build
 
+  prepare-nightly:
+    name: prepare-nightly
+    runs-on: ubuntu-latest
+    needs: quality-code
+    if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    outputs:
+      version: ${{ steps.compute_nightly_version.outputs.version }}
+      short_sha: ${{ steps.compute_nightly_version.outputs.short_sha }}
+
+    steps:
+      - name: checkout-code
+        uses: actions/checkout@v6
+
+      - name: compute-nightly-version
+        id: compute_nightly_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const match = /^(\d+)\.(\d+)\.(\d+)/.exec(pkg.version);
+            if (!match) {
+              throw new Error(`Invalid package.json version: ${pkg.version}`);
+            }
+            const nextPatch = Number(match[3]) + 1;
+            const version = `${match[1]}.${match[2]}.${nextPatch}-nightly.${process.env.GITHUB_RUN_NUMBER}`;
+            const shortSha = (process.env.GITHUB_SHA || "").slice(0, 7);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nshort_sha=${shortSha}\n`);
+          '
+
+      - name: reset-nightly-prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NIGHTLY_VERSION: ${{ steps.compute_nightly_version.outputs.version }}
+          SHORT_SHA: ${{ steps.compute_nightly_version.outputs.short_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release delete nightly --repo "${{ github.repository }}" --yes --cleanup-tag || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f nightly "${GITHUB_SHA}"
+          git push origin refs/tags/nightly --force
+          gh release create nightly \
+            --repo "${{ github.repository }}" \
+            --prerelease \
+            --title "Waken-Wa Reporter Nightly (${NIGHTLY_VERSION})" \
+            --notes "Automated Nightly build from \`main\` (\`${SHORT_SHA}\`). Version: \`${NIGHTLY_VERSION}\`." \
+            --target "${GITHUB_SHA}"
+
   build-mint:
     name: build-mint
     runs-on: ubuntu-latest
@@ -151,9 +202,9 @@ jobs:
   build-desktop:
     name: build-desktop-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    needs: quality-code
+    needs: [quality-code, prepare-nightly]
     # Forks and pull requests only run quality-code: the builds need signing secrets.
-    if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
+    if: always() && !cancelled() && needs.quality-code.result == 'success' && (needs.prepare-nightly.result == 'success' || needs.prepare-nightly.result == 'skipped') && github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -163,16 +214,19 @@ jobs:
             platform: windows
             arch: x64
             tauri_args: --bundles msi,nsis
+            nightly_tauri_args: --bundles nsis
           - os: macos-latest
             name: macos
             platform: macos
             arch: arm64
-            tauri_args: --bundles dmg
+            tauri_args: --bundles app,dmg
+            nightly_tauri_args: --bundles app,dmg
           - os: ubuntu-latest
             name: linux
             platform: linux
             arch: x64
             tauri_args: --bundles appimage,deb
+            nightly_tauri_args: --bundles appimage,deb
 
     steps:
       - name: checkout-code
@@ -234,6 +288,31 @@ jobs:
       - name: install-frontend-dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: apply-nightly-version
+        if: github.ref == 'refs/heads/main'
+        env:
+          NIGHTLY_VERSION: ${{ needs.prepare-nightly.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const version = process.env.NIGHTLY_VERSION;
+            if (!version) throw new Error("Missing NIGHTLY_VERSION");
+            for (const file of ["package.json", "src-tauri/tauri.conf.json"]) {
+              const data = JSON.parse(fs.readFileSync(file, "utf8"));
+              data.version = version;
+              fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
+            }
+            const cargoPath = "src-tauri/Cargo.toml";
+            const cargo = fs.readFileSync(cargoPath, "utf8");
+            const updated = cargo.replace(/^version = "[^"]+"/m, `version = "${version}"`);
+            if (updated === cargo) {
+              throw new Error("Failed to update version in src-tauri/Cargo.toml");
+            }
+            fs.writeFileSync(cargoPath, updated);
+          '
+
       - name: export-package-version
         shell: bash
         run: |
@@ -241,7 +320,7 @@ jobs:
           echo "PACKAGE_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: build-tauri-desktop-artifact
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
         id: build_tauri_desktop_artifact
         uses: tauri-apps/tauri-action@v0
         env:
@@ -251,7 +330,7 @@ jobs:
           args: ${{ matrix.tauri_args }}
 
       - name: build-tauri-desktop-release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
         id: build_tauri_desktop
         uses: tauri-apps/tauri-action@v0
         env:
@@ -259,17 +338,18 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: ${{ matrix.tauri_args }}
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ format('Waken-Wa Reporter {0}', github.ref_name) }}
-          releaseBody: ${{ format('Release {0}', github.ref_name) }}
+          args: ${{ github.ref == 'refs/heads/main' && matrix.nightly_tauri_args || matrix.tauri_args }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'nightly' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Waken-Wa Reporter {0}', github.ref_name) || format('Waken-Wa Reporter Nightly ({0})', needs.prepare-nightly.outputs.version) }}
+          releaseBody: "${{ startsWith(github.ref, 'refs/tags/') && format('Release {0}', github.ref_name) || format('Automated Nightly build from `main` (`{0}`). Version: `{1}`.', needs.prepare-nightly.outputs.short_sha, needs.prepare-nightly.outputs.version) }}"
           releaseCommitish: ${{ github.sha }}
-          prerelease: false
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
           includeUpdaterJson: true
+          retryAttempts: 3
           assetNamePattern: ${{ env.APP_BASENAME }}-[version]-${{ matrix.platform }}-${{ matrix.arch }}[ext]
 
       - name: rename-desktop-packages
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -329,7 +409,7 @@ jobs:
           ls -la dist-packages
 
       - name: upload-desktop-artifacts
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.APP_BASENAME }}-${{ matrix.platform }}-${{ matrix.arch }}
@@ -340,9 +420,9 @@ jobs:
   build-android:
     name: build-android
     runs-on: ubuntu-latest
-    needs: quality-code
+    needs: [quality-code, prepare-nightly]
     # Forks and pull requests only run quality-code: the builds need signing secrets.
-    if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
+    if: always() && !cancelled() && needs.quality-code.result == 'success' && (needs.prepare-nightly.result == 'success' || needs.prepare-nightly.result == 'skipped') && github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
     env:
       ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -393,6 +473,31 @@ jobs:
 
       - name: install-frontend-dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: apply-nightly-version
+        if: github.ref == 'refs/heads/main'
+        env:
+          NIGHTLY_VERSION: ${{ needs.prepare-nightly.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const version = process.env.NIGHTLY_VERSION;
+            if (!version) throw new Error("Missing NIGHTLY_VERSION");
+            for (const file of ["package.json", "src-tauri/tauri.conf.json"]) {
+              const data = JSON.parse(fs.readFileSync(file, "utf8"));
+              data.version = version;
+              fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
+            }
+            const cargoPath = "src-tauri/Cargo.toml";
+            const cargo = fs.readFileSync(cargoPath, "utf8");
+            const updated = cargo.replace(/^version = "[^"]+"/m, `version = "${version}"`);
+            if (updated === cargo) {
+              throw new Error("Failed to update version in src-tauri/Cargo.toml");
+            }
+            fs.writeFileSync(cargoPath, updated);
+          '
 
       - name: export-package-version
         shell: bash
@@ -463,7 +568,7 @@ jobs:
           ls -la dist-packages
 
       - name: upload-android-artifacts
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.APP_BASENAME }}-android-arm64
@@ -472,13 +577,13 @@ jobs:
           compression-level: 0
 
       - name: upload-android-release-assets
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ format('Waken-Wa Reporter {0}', github.ref_name) }}
-          body: ${{ format('Release {0}', github.ref_name) }}
-          prerelease: false
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'nightly' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Waken-Wa Reporter {0}', github.ref_name) || format('Waken-Wa Reporter Nightly ({0})', needs.prepare-nightly.outputs.version) }}
+          body: "${{ startsWith(github.ref, 'refs/tags/') && format('Release {0}', github.ref_name) || format('Automated Nightly build from `main` (`{0}`). Version: `{1}`.', needs.prepare-nightly.outputs.short_sha, needs.prepare-nightly.outputs.version) }}"
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
           target_commitish: ${{ github.sha }}
           overwrite_files: true
           files: dist-packages/*
@@ -486,7 +591,7 @@ jobs:
   # mint ships as a separate download next to the client.
   release-packages:
     name: release-packages
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     needs: [build-mint, build-desktop]
 
@@ -500,4 +605,4 @@ jobs:
       - name: upload-release-packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" packages/* --repo "${{ github.repository }}" --clobber
+        run: gh release upload "${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'nightly' }}" packages/* --repo "${{ github.repository }}" --clobber

@@ -225,6 +225,14 @@ pub struct MediaPlaySourceRule {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub enum UpdateChannel {
+    #[default]
+    Stable,
+    Nightly,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum NeteaseMediaSource {
     #[default]
     System,
@@ -311,6 +319,9 @@ pub struct ClientConfig {
     /// Optional switch allowing the desktop WebView DevTools to be opened for debugging.
     #[serde(default)]
     pub devtools_enabled: bool,
+    /// Desktop auto-update channel (`stable` or `nightly`).
+    #[serde(default)]
+    pub update_channel: UpdateChannel,
     #[serde(default = "default_android_reporter_notification_enabled")]
     pub android_reporter_notification_enabled: bool,
 }
@@ -344,6 +355,7 @@ impl Default for ClientConfig {
             launch_on_startup: false,
             plugins_enabled: false,
             devtools_enabled: false,
+            update_channel: UpdateChannel::Stable,
             android_reporter_notification_enabled: default_android_reporter_notification_enabled(),
         }
     }

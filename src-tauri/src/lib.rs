@@ -19,6 +19,8 @@ mod state_store;
 mod token_cipher;
 #[cfg(desktop)]
 mod tray;
+#[cfg(desktop)]
+mod updater;
 
 #[cfg(desktop)]
 use serde::Serialize;
@@ -198,6 +200,8 @@ pub fn run() {
         commands::open_devtools,
         commands::close_devtools,
         commands::toggle_devtools,
+        commands::check_app_update,
+        commands::install_app_update,
         commands::list_plugins,
         commands::install_plugin,
         commands::inspect_plugin,

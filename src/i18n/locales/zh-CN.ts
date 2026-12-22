@@ -340,6 +340,12 @@ const zhCN = {
     about: {
       title: "关于",
       version: "版本",
+      channel: "更新通道",
+      channelHelp: "正式版仅拉取已发布的稳定版本；Nightly 会拉取 main 分支最新编译好的构建包。切回正式版后可随时回到最新稳定版。",
+      channels: {
+        stable: "正式版（Stable）",
+        nightly: "Nightly（最新构建）",
+      },
       client: "客户端",
       server: "服务端",
       checkUpdate: "检查更新",

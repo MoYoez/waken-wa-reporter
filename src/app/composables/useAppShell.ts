@@ -173,6 +173,7 @@ export function useAppShell() {
     t: translateText,
     notify,
     capabilities,
+    persistedConfig,
     hydrated,
   });
 
