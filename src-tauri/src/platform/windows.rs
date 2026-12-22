@@ -79,7 +79,7 @@ std::thread_local! {
 
 const APP_ICON_SIZE: i32 = 256;
 #[cfg(target_os = "windows")]
-const WINRT_ASYNC_TIMEOUT: Duration = Duration::from_secs(5);
+const WINRT_ASYNC_TIMEOUT: Duration = Duration::from_secs(3);
 #[cfg(target_os = "windows")]
 const FOREGROUND_EMPTY_RETRY_DELAY: Duration = Duration::from_millis(50);
 #[cfg(target_os = "windows")]
@@ -262,6 +262,7 @@ fn join_winrt_with_timeout<T: windows::core::RuntimeType>(
             ))
             .map_err(|error| format!("{action}失败：{error}"))?;
         if rx.recv_timeout(WINRT_ASYNC_TIMEOUT).is_err() {
+            let _ = operation.Cancel();
             clear_cached_media_session_manager();
             return Err(format!(
                 "{action}超时（{} 秒）。",
