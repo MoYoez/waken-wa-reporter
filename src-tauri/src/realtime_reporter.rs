@@ -397,7 +397,9 @@ fn run_reporter_loop(
     let mut last_report_at: Option<SystemTime> = None;
     let mut consecutive_errors: u32 = 0;
     let mut permission_denied_logged: bool = false;
+    let mut last_foreground_error: Option<String> = None;
     let mut last_media_error: Option<String> = None;
+    let mut last_plugin_error: Option<String> = None;
     let mut cached_media = MediaInfo::default();
     let mut last_media_poll_at: Option<SystemTime> = None;
 
@@ -449,6 +451,7 @@ fn run_reporter_loop(
 
         match foreground {
             Ok(snapshot) => {
+                last_foreground_error = None;
                 let media = if collect_media {
                     let media_poll_interval = poll_interval.max(MIN_MEDIA_POLL_INTERVAL);
                     let should_poll_media = last_media_poll_at
@@ -515,14 +518,38 @@ fn run_reporter_loop(
                 let mut effective_snapshot = snapshot;
                 #[cfg(desktop)]
                 let (plugin_skip, plugin_metadata) = if config.plugins_enabled || force_rewrite {
-                    // A failing plugin is recorded and shown in Settings; skip this sample.
-                    crate::plugins::process(&mut effective_snapshot, !config.plugins_enabled)
-                        .unwrap_or_else(|_| (true, serde_json::Map::new()))
+                    let outcome =
+                        crate::plugins::process(&mut effective_snapshot, !config.plugins_enabled);
+                    if outcome.errors.is_empty() {
+                        last_plugin_error = None;
+                    } else {
+                        let summary = outcome.errors.join("; ");
+                        if last_plugin_error.as_ref() != Some(&summary) {
+                            last_plugin_error = Some(summary.clone());
+                            push_background_log(
+                                &state,
+                                &mut sequence_seed,
+                                "warn",
+                                localized_text(
+                                    "reporterLogs.pluginFailed.title",
+                                    None,
+                                    "插件执行失败",
+                                ),
+                                fallback_text(summary),
+                                None,
+                            );
+                        }
+                    }
+                    (outcome.skip, outcome.metadata)
                 } else {
+                    last_plugin_error = None;
                     (false, serde_json::Map::new())
                 };
                 #[cfg(not(desktop))]
-                let (plugin_skip, plugin_metadata) = (false, serde_json::Map::new());
+                let (plugin_skip, plugin_metadata) = {
+                    let _ = &mut last_plugin_error;
+                    (false, serde_json::Map::new())
+                };
                 let signature = format!(
                     "{}\u{1e}{}\u{1e}{}\u{1e}{:?}\u{1e}{:?}\u{1e}{}",
                     effective_snapshot.process_name,
@@ -693,7 +720,12 @@ fn run_reporter_loop(
             }
             Err(error) => {
                 let permission_denied = error == "ACCESSIBILITY_PERMISSION_DENIED";
-                if !permission_denied || !permission_denied_logged {
+                let should_log = if permission_denied {
+                    !permission_denied_logged
+                } else {
+                    last_foreground_error.as_ref() != Some(&error)
+                };
+                if should_log {
                     push_background_log(
                         &state,
                         &mut sequence_seed,
@@ -710,6 +742,7 @@ fn run_reporter_loop(
                         permission_denied_logged = true;
                     }
                 }
+                last_foreground_error = Some(error.clone());
                 set_last_error(&state, Some(error));
                 iteration_had_error = true;
                 iteration_permission_denied = permission_denied;

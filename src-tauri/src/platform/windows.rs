@@ -7,9 +7,9 @@ use std::{
     fs,
     mem::size_of,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
+    sync::{mpsc, Mutex, OnceLock},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde_json::json;
@@ -22,8 +22,6 @@ use crate::models::{NeteaseMediaSource, PlatformSelfTestResult};
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 #[cfg(target_os = "windows")]
 use image::{codecs::png::PngEncoder, ColorType, ImageEncoder};
-#[cfg(target_os = "windows")]
-use windows_future::{AsyncStatus, IAsyncOperation};
 
 #[cfg(target_os = "windows")]
 use windows::{
@@ -83,15 +81,25 @@ const APP_ICON_SIZE: i32 = 256;
 #[cfg(target_os = "windows")]
 const WINRT_ASYNC_TIMEOUT: Duration = Duration::from_secs(3);
 #[cfg(target_os = "windows")]
-const WINRT_ASYNC_POLL_INTERVAL: Duration = Duration::from_millis(10);
+const FOREGROUND_EMPTY_RETRY_DELAY: Duration = Duration::from_millis(50);
 #[cfg(target_os = "windows")]
 const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
     fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
     pid: 5,
 };
 
-pub fn get_foreground_snapshot() -> Result<ForegroundSnapshot, String> {
+#[cfg(target_os = "windows")]
+fn foreground_window_with_retry() -> windows::Win32::Foundation::HWND {
     let hwnd = unsafe { GetForegroundWindow() };
+    if !hwnd.0.is_null() {
+        return hwnd;
+    }
+    thread::sleep(FOREGROUND_EMPTY_RETRY_DELAY);
+    unsafe { GetForegroundWindow() }
+}
+
+pub fn get_foreground_snapshot() -> Result<ForegroundSnapshot, String> {
+    let hwnd = foreground_window_with_retry();
     if hwnd.0.is_null() {
         return Err("读取前台窗口失败：GetForegroundWindow 返回空句柄。".into());
     }
@@ -131,7 +139,7 @@ pub fn get_foreground_snapshot_for_reporting(
         return Ok(ForegroundSnapshot::default());
     }
 
-    let hwnd = unsafe { GetForegroundWindow() };
+    let hwnd = foreground_window_with_retry();
     if hwnd.0.is_null() {
         return Err("读取前台窗口失败：GetForegroundWindow 返回空句柄。".into());
     }
@@ -235,29 +243,36 @@ fn init_com_for_media() -> Result<ComInitGuard, String> {
 }
 
 #[cfg(target_os = "windows")]
-fn join_async_operation<T: windows::core::RuntimeType + 'static>(
-    operation: IAsyncOperation<T>,
-    error_prefix: &str,
+fn join_winrt_with_timeout<T: windows::core::RuntimeType>(
+    operation: &windows_future::IAsyncOperation<T>,
+    action: &str,
 ) -> Result<T, String> {
-    let deadline = Instant::now() + WINRT_ASYNC_TIMEOUT;
-    loop {
-        let status = operation
-            .Status()
-            .map_err(|error| format!("{error_prefix}：{error}"))?;
-        if status != AsyncStatus::Started {
-            return operation
-                .GetResults()
-                .map_err(|error| format!("{error_prefix}：{error}"));
-        }
-        if Instant::now() >= deadline {
+    if operation
+        .Status()
+        .map_err(|error| format!("{action}失败：{error}"))?
+        == windows_future::AsyncStatus::Started
+    {
+        let (tx, rx) = mpsc::sync_channel::<()>(1);
+        operation
+            .SetCompleted(&windows_future::AsyncOperationCompletedHandler::new(
+                move |_, _| {
+                    let _ = tx.try_send(());
+                    Ok(())
+                },
+            ))
+            .map_err(|error| format!("{action}失败：{error}"))?;
+        if rx.recv_timeout(WINRT_ASYNC_TIMEOUT).is_err() {
             let _ = operation.Cancel();
+            clear_cached_media_session_manager();
             return Err(format!(
-                "{error_prefix}：等待超过 {} 秒。",
+                "{action}超时（{} 秒）。",
                 WINRT_ASYNC_TIMEOUT.as_secs()
             ));
         }
-        thread::sleep(WINRT_ASYNC_POLL_INTERVAL);
     }
+    operation
+        .GetResults()
+        .map_err(|error| format!("{action}失败：{error}"))
 }
 
 #[cfg(target_os = "windows")]
@@ -270,7 +285,7 @@ fn get_cached_media_session_manager(
 
         let request = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
             .map_err(|error| format!("请求媒体会话管理器失败：{error}"))?;
-        let manager = join_async_operation(request, "获取媒体会话管理器失败")?;
+        let manager = join_winrt_with_timeout(&request, "获取媒体会话管理器")?;
 
         *cache.borrow_mut() = Some(manager.clone());
         Ok(manager)
@@ -288,7 +303,7 @@ fn read_media_properties(session: &MediaSession) -> Result<MediaProperties, Stri
     let request = session
         .TryGetMediaPropertiesAsync()
         .map_err(|error| format!("请求媒体属性失败：{error}"))?;
-    join_async_operation(request, "读取媒体属性失败")
+    join_winrt_with_timeout(&request, "读取媒体属性")
 }
 
 fn select_netease_session(
@@ -690,7 +705,7 @@ fn read_media_artwork(properties: &MediaProperties) -> Result<String, String> {
     let request = thumbnail
         .OpenReadAsync()
         .map_err(|e| format!("请求媒体缩略图流失败：{e}"))?;
-    let stream = join_async_operation(request, "读取媒体缩略图流失败")?;
+    let stream = join_winrt_with_timeout(&request, "读取媒体缩略图流")?;
 
     let size = stream
         .Size()
@@ -707,7 +722,7 @@ fn read_media_artwork(properties: &MediaProperties) -> Result<String, String> {
     let request = reader
         .LoadAsync(size)
         .map_err(|e| format!("请求缩略图缓冲区失败：{e}"))?;
-    join_async_operation(request, "读取缩略图缓冲区失败")?;
+    join_winrt_with_timeout(&request, "读取缩略图缓冲区")?;
 
     let mut bytes = vec![0u8; size as usize];
     reader
@@ -1117,7 +1132,7 @@ fn read_stream_reference_data_url(
     let request = reference
         .OpenReadAsync()
         .map_err(|error| format!("请求应用图标流失败：{error}"))?;
-    let stream = join_async_operation(request, "读取应用图标流失败")?;
+    let stream = join_winrt_with_timeout(&request, "读取应用图标流")?;
 
     let size = stream
         .Size()
@@ -1134,7 +1149,7 @@ fn read_stream_reference_data_url(
     let request = reader
         .LoadAsync(size)
         .map_err(|error| format!("请求应用图标缓冲区失败：{error}"))?;
-    join_async_operation(request, "加载应用图标缓冲区失败")?;
+    join_winrt_with_timeout(&request, "加载应用图标缓冲区")?;
 
     let mut bytes = vec![0u8; size as usize];
     reader

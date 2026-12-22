@@ -1,7 +1,7 @@
 {
   "name": "waken-wa-reporter",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "prepare:mediaremote-adapter": "node scripts/prepare-mediaremote-adapter.mjs",

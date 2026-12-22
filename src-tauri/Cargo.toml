@@ -1,6 +1,6 @@
 [package]
 name = "waken-wa-Reporter"
-version = "1.0.1"
+version = "1.0.2"
 description = "Hey! You Finally Awaken!"
 authors = ["MoeMagicMango"]
 edition = "2021"
