@@ -105,6 +105,7 @@ pub fn discover_existing_reporter_config(
             media_play_source_blocklist: Vec::new(),
             launch_on_startup: false,
             plugins_enabled: false,
+            devtools_enabled: false,
             android_reporter_notification_enabled:
                 crate::models::default_android_reporter_notification_enabled(),
         }),

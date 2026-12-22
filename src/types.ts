@@ -30,6 +30,7 @@ export interface ClientCapabilities {
   qrImport: boolean;
   persistentNotification: boolean;
   updater: boolean;
+  devtools: boolean;
 }
 
 export interface ClientConfig {
@@ -57,6 +58,7 @@ export interface ClientConfig {
   mediaPlaySourceRules: MediaPlaySourceRule[];
   launchOnStartup: boolean;
   pluginsEnabled: boolean;
+  devtoolsEnabled: boolean;
   androidReporterNotificationEnabled: boolean;
 }
 

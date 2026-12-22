@@ -8,6 +8,7 @@ import SettingsAndroidNotificationCard from "@/features/settings/components/Sett
 import SettingsGeneralCard from "@/features/settings/components/SettingsGeneralCard.vue";
 import SettingsReporterCard from "@/features/settings/components/SettingsReporterCard.vue";
 import { useSettingsWorkspace } from "@/features/settings/composables/useSettingsWorkspace";
+import { closeDevtools, openDevtools } from "@/lib/api";
 import type { SupportedLocale } from "@/i18n";
 import type {
   ClientCapabilities,
@@ -95,6 +96,17 @@ watch(
   { immediate: true },
 );
 
+function handleUpdateDevtoolsEnabled(value: boolean) {
+  updateField("devtoolsEnabled", value);
+  if (!value) {
+    void closeDevtools();
+  }
+}
+
+function handleOpenDevtools() {
+  void openDevtools();
+}
+
 onBeforeUnmount(() => {
   window.clearTimeout(permissionRefreshTimer);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -143,8 +155,12 @@ onBeforeUnmount(() => {
           :restarting="restarting"
           :autostart-supported="autostartSupported"
           :launch-on-startup="modelValue.launchOnStartup"
+          :devtools-supported="capabilities.devtools"
+          :devtools-enabled="modelValue.devtoolsEnabled"
           @update-locale="emit('update:locale', $event)"
           @update-launch-on-startup="updateField('launchOnStartup', $event)"
+          @update-devtools-enabled="handleUpdateDevtoolsEnabled"
+          @open-devtools="handleOpenDevtools"
           @restart-app="emit('restartApp')"
         />
 

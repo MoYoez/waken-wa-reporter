@@ -175,6 +175,10 @@ pub fn run() {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = tray::hide_main_window(window.app_handle());
+                } else if let WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) =
+                    event
+                {
+                    plugins::register_dropped_paths(paths);
                 }
             }
         });
@@ -191,10 +195,14 @@ pub fn run() {
         commands::restart_app,
         commands::set_autostart_enabled,
         commands::is_autostart_enabled,
+        commands::open_devtools,
+        commands::close_devtools,
+        commands::toggle_devtools,
         commands::list_plugins,
         commands::install_plugin,
         commands::inspect_plugin,
         commands::download_plugin,
+        commands::read_dropped_plugin_file,
         commands::uninstall_plugin,
         commands::set_plugin_enabled,
         commands::open_plugins_dir,

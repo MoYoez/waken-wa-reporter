@@ -21,6 +21,7 @@ function createDefaultCapabilities(): ClientCapabilities {
     qrImport: false,
     persistentNotification: false,
     updater: true,
+    devtools: true,
   };
 }
 

@@ -2286,9 +2286,8 @@ button.log-row:hover {
 
 .plugin-card-deck {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 12px;
-  align-items: flex-start;
   min-width: 0;
 }
 
@@ -2302,28 +2301,32 @@ button.log-row:hover {
 }
 
 .plugin-card {
-  flex: 1 1 360px;
+  width: 100%;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.plugin-card:has(.plugin-settings[open]) {
-  flex-basis: 100%;
-}
-
 .plugin-card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
   min-width: 0;
 }
 
 .plugin-card-copy {
   display: flex;
+  flex: 1 1 320px;
   align-items: flex-start;
   gap: 11px;
+  min-width: 0;
+}
+
+.plugin-card-copy > .setting-copy {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -2380,6 +2383,9 @@ button.log-row:hover {
   border-color: color-mix(in srgb, var(--ink-muted) 18%, transparent);
   background: color-mix(in srgb, var(--ink-muted) 6%, var(--well));
   color: var(--ink-soft);
+  white-space: normal;
+  line-height: 1.35;
+  padding-block: 4px;
 }
 
 .plugin-card .setting-copy > small {
@@ -2459,6 +2465,79 @@ button.log-row:hover {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.plugin-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 26%, var(--well-strong));
+  border-radius: var(--radius);
+  background: var(--body);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.plugin-dropzone:hover:not(:disabled),
+.plugin-dropzone--active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-faint) 70%, var(--body));
+}
+
+.plugin-dropzone:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.plugin-dropzone-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-faint);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.plugin-dropzone-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.plugin-dropzone-copy strong {
+  color: var(--ink-strong);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.plugin-dropzone-copy small {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.plugin-review-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plugin-review-batch-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-faint);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .plugin-detail-heading {

@@ -1,4 +1,5 @@
 import {
+  closeDevtools,
   isAutostartEnabled,
   restartApp as requestAppRestart,
   setAutostartEnabled,
@@ -66,6 +67,7 @@ export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOp
       ...rawConfig,
       reportPlaybackAppIcon: Boolean(rawConfig.reportPlaybackAppIcon ?? fallback.reportPlaybackAppIcon),
       reportMediaGenre: Boolean(rawConfig.reportMediaGenre ?? fallback.reportMediaGenre),
+      devtoolsEnabled: Boolean(rawConfig.devtoolsEnabled ?? fallback.devtoolsEnabled),
       mediaPlaySourceRules: explicitRules,
     };
     const normalizedDevice = normalizedBase.device.trim();
@@ -315,6 +317,9 @@ export function useAppShellSettingsPersistence(options: UseAppShellPersistenceOp
         throw new SettingsSaveStageError("app.notify.settingsLocalStateStage", error);
       }
       options.persistedConfig.value = { ...localStateConfig };
+      if (!localStateConfig.devtoolsEnabled) {
+        void closeDevtools();
+      }
 
       if (autostartChanged) {
         try {

@@ -17,11 +17,15 @@ defineProps<{
   restarting: boolean;
   autostartSupported: boolean;
   launchOnStartup: boolean;
+  devtoolsSupported: boolean;
+  devtoolsEnabled: boolean;
 }>();
 
 const emit = defineEmits<{
   updateLocale: [value: SupportedLocale];
   updateLaunchOnStartup: [value: boolean];
+  updateDevtoolsEnabled: [value: boolean];
+  openDevtools: [];
   restartApp: [];
 }>();
 
@@ -71,6 +75,30 @@ const { t } = useI18n();
           :model-value="launchOnStartup"
           input-id="settings-launch-on-startup"
           @update:model-value="emit('updateLaunchOnStartup', Boolean($event))"
+        />
+      </div>
+      <div v-if="devtoolsSupported" class="setting-row">
+        <div class="setting-copy">
+          <div class="setting-name">
+            <label for="settings-devtools-enabled">{{ t("settings.general.devtools") }}</label>
+            <HelpTip :text="t('settings.general.devtoolsHelp')" />
+          </div>
+        </div>
+        <ToggleSwitch
+          :model-value="devtoolsEnabled"
+          input-id="settings-devtools-enabled"
+          @update:model-value="emit('updateDevtoolsEnabled', Boolean($event))"
+        />
+      </div>
+      <div v-if="devtoolsSupported && devtoolsEnabled" class="setting-row setting-row--child">
+        <div class="setting-copy">
+          <small>{{ t("settings.general.devtoolsHint") }}</small>
+        </div>
+        <Button
+          :label="t('settings.general.openDevtools')"
+          severity="secondary"
+          size="small"
+          @click="emit('openDevtools')"
         />
       </div>
     </div>

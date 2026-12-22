@@ -230,6 +230,15 @@ export async function downloadPlugin(url: string): Promise<ApiResult<number[]>> 
   return invokeApi("download_plugin", { url });
 }
 
+export interface DroppedPluginFile {
+  fileName: string;
+  bytes: number[];
+}
+
+export async function readDroppedPluginFile(path: string): Promise<ApiResult<DroppedPluginFile>> {
+  return invokeApi("read_dropped_plugin_file", { path });
+}
+
 export async function installPlugin(fileName: string, bytes: number[]): Promise<ApiResult<PluginInfo[]>> {
   return invokeApi("install_plugin", { fileName, bytes });
 }
@@ -256,6 +265,18 @@ export async function pluginBridgeCall(id: string, message: unknown): Promise<Ap
 
 export async function openPluginsDir(): Promise<ApiResult<PluginInfo[]>> {
   return invokeApi("open_plugins_dir");
+}
+
+export async function openDevtools(): Promise<ApiResult<boolean>> {
+  return invokeApi("open_devtools");
+}
+
+export async function closeDevtools(): Promise<ApiResult<boolean>> {
+  return invokeApi("close_devtools");
+}
+
+export async function toggleDevtools(): Promise<ApiResult<boolean>> {
+  return invokeApi("toggle_devtools");
 }
 
 export async function restartApp(): Promise<void> {

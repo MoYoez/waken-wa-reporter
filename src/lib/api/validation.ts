@@ -11,6 +11,7 @@ const DEFAULT_CAPABILITIES: ClientCapabilities = {
   qrImport: false,
   persistentNotification: false,
   updater: true,
+  devtools: true,
 };
 
 export interface ConnectionFieldIssues {

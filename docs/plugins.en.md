@@ -47,11 +47,12 @@ Turn on **Plugins** in the **Extensions** sidebar tab and save. While the master
 
 | Source | How |
 | --- | --- |
-| Local file | Click the file button in the install row and pick a `.zip` package or a single `.wasm` |
+| Drag and drop | Drag one or more `.zip` packages or `.wasm` files onto the **Extensions** view; permissions are reviewed one by one |
+| Local files | Click the file button or drop zone and select one or more `.zip` / `.wasm` files |
 | URL | Enter the plugin URL and click the download button |
 | Plugin folder | Click **Open plugin folder** and drop the plugin folder in |
 
-The first two show a permission review first; the plugin is installed and enabled only after you confirm. Plugins dropped into the folder stay off until you turn them on in the list and confirm their permissions.
+The first three show a permission review first; each plugin is installed and enabled only after you confirm (batches can be reviewed one by one, skipped, or cancelled). Plugins dropped into the folder stay off until you turn them on in the list and confirm their permissions.
 
 If an update asks for different permissions (hot reload included), the plugin turns off and shows **Permissions changed**. It runs again only after you turn it on and confirm.
 
@@ -347,18 +348,22 @@ UI files load only while the plugin is enabled and the saved master switch is on
 
 ### Styles (CSS overrides)
 
-The `ui.style` stylesheet is added after the client's own styles and can override any rule. Color variables are the most stable to override:
+`ui.style` **must be a file path relative to the plugin folder** (e.g. `ui/style.css`; never paste inline CSS into `plugin.yaml`). The stylesheet is loaded after the client's own styles; prefer overriding fixed CSS variables (see [`plugin-market/GUIDE_EN.md`](https://github.com/Waken-Wa/plugin-market/blob/main/GUIDE_EN.md) for the full pinned variable list):
 
 ```css
 :root {
-  --accent: #7c3aed;     /* accent color */
-  --body: #fffdf8;       /* content box background */
-  --well: #f4f1ea;       /* window frame and input background */
-  --radius: 14px;        /* box and panel corners */
+  --accent: #7c3aed;        /* accent color */
+  --accent-faint: #ede9fe;  /* soft accent container */
+  --body: #fffdf8;          /* main surface and elevated field fill */
+  --surface-group: #f7f4ec; /* grouped card surface */
+  --well: #f4f1ea;          /* window frame and sidebar surface */
+  --radius-panel: 20px;     /* main surface corner */
+  --radius-group: 14px;     /* card group corner */
+  --radius-field: 10px;     /* input field corner */
 }
 ```
 
-Class names may change between client versions; pin a client version when you restyle specific elements.
+Do not reference web-site variables (`--foreground` / `--background`) inside client themes. Class names may change between client versions; pin a client version when restyling specific elements.
 
 ### UI script
 
@@ -466,20 +471,21 @@ extern "ExtismHost" {
 
 ## Building
 
-In Rust, depend on [extism-pdk](https://crates.io/crates/extism-pdk):
+In Rust, depend on [extism-pdk](https://crates.io/crates/extism-pdk) and **pin exact crate versions** (matching [`plugin-market/GUIDE_EN.md`](https://github.com/Waken-Wa/plugin-market/blob/main/GUIDE_EN.md)):
 
 ```toml
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-extism-pdk = "1"
-serde_json = "1"
+extism-pdk = "=1.4.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 ```
 
 ```bash
 rustup target add wasm32-wasip1
-cargo build --release --target wasm32-wasip1
+cargo build --release --locked --target wasm32-wasip1
 ```
 
 Plugins that read files (`allowed_paths`) must target `wasm32-wasip1`; others may also use `wasm32-unknown-unknown`. Rename the output to `plugin.wasm` and zip it with `plugin.yaml` and `ui/`. The official plugins' packaging script is [`plugin-market/package.sh`](https://github.com/Waken-Wa/plugin-market/blob/main/package.sh).

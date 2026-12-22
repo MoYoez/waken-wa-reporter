@@ -117,6 +117,62 @@ where
 
 #[cfg(desktop)]
 #[tauri::command]
+pub fn open_devtools(app: AppHandle) -> Result<ApiResult<bool>, String> {
+    use tauri::Manager;
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(ApiResult::failure_localized::<String>(
+            404,
+            None,
+            "main window not found",
+            None,
+            None,
+        ));
+    };
+    window.open_devtools();
+    Ok(ApiResult::success(200, true))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub fn close_devtools(app: AppHandle) -> Result<ApiResult<bool>, String> {
+    use tauri::Manager;
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(ApiResult::failure_localized::<String>(
+            404,
+            None,
+            "main window not found",
+            None,
+            None,
+        ));
+    };
+    window.close_devtools();
+    Ok(ApiResult::success(200, false))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub fn toggle_devtools(app: AppHandle) -> Result<ApiResult<bool>, String> {
+    use tauri::Manager;
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(ApiResult::failure_localized::<String>(
+            404,
+            None,
+            "main window not found",
+            None,
+            None,
+        ));
+    };
+    if window.is_devtools_open() {
+        window.close_devtools();
+        Ok(ApiResult::success(200, false))
+    } else {
+        window.open_devtools();
+        Ok(ApiResult::success(200, true))
+    }
+}
+
+#[cfg(desktop)]
+#[tauri::command]
 pub fn list_plugins() -> PluginListResult {
     Ok(ApiResult::success(200, crate::plugins::list()))
 }
@@ -168,6 +224,18 @@ pub async fn download_plugin(url: String) -> Result<ApiResult<Vec<u8>>, String> 
     let result = tauri::async_runtime::spawn_blocking(move || crate::plugins::download(&url))
         .await
         .map_err(|error| error.to_string())?;
+    Ok(plugin_api(result))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn read_dropped_plugin_file(
+    path: String,
+) -> Result<ApiResult<crate::plugins::DroppedPluginFile>, String> {
+    let result =
+        tauri::async_runtime::spawn_blocking(move || crate::plugins::read_dropped_file(&path))
+            .await
+            .map_err(|error| error.to_string())?;
     Ok(plugin_api(result))
 }
 

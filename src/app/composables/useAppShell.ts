@@ -257,6 +257,7 @@ export function useAppShell() {
 
   useAppShellLifecycle({
     capabilities,
+    config,
     syncViewportWidth,
     syncReporterPolling,
     shouldPollReporterSnapshot,

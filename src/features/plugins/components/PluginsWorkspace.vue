@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -13,6 +14,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Upload,
 } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 
@@ -23,6 +25,7 @@ import {
   inspectPlugin,
   installPlugin,
   openPluginsDir,
+  readDroppedPluginFile,
   setPluginEnabled,
   setPluginSettings,
   uninstallPlugin,
@@ -58,7 +61,13 @@ const SENSITIVE_PERMISSIONS: PluginPermission[] = [
 interface Review {
   info: PluginInfo;
   /** Present when the review is for a package that is not installed yet. */
-  install?: { fileName: string; bytes: number[] };
+  install?: { fileName: string; bytes: number[]; fromUrl?: boolean };
+}
+
+interface PendingPackage {
+  fileName: string;
+  bytes: number[];
+  fromUrl?: boolean;
 }
 
 const { t } = useI18n();
@@ -66,9 +75,18 @@ const toast = useToast();
 
 const drafts = reactive<Record<string, Record<string, unknown>>>({});
 const busy = ref(false);
+const dragging = ref(false);
+const htmlDragDepth = ref(0);
 const url = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
-const review = ref<Review | null>(null);
+const reviewQueue = ref<Review[]>([]);
+const batchTotal = ref(0);
+const batchPosition = ref(0);
+const batchInstalledCount = ref(0);
+let unlistenDragDrop: (() => void) | null = null;
+
+const review = computed(() => reviewQueue.value[0] ?? null);
+const isBatchReview = computed(() => batchTotal.value > 1);
 
 const activePlugin = computed(() =>
   props.activePluginId
@@ -88,6 +106,16 @@ function isSensitive(permission: PluginPermission) {
   return SENSITIVE_PERMISSIONS.includes(permission);
 }
 
+function isSupportedPackageName(name: string) {
+  const lower = name.trim().toLowerCase();
+  return lower.endsWith(".zip") || lower.endsWith(".wasm");
+}
+
+function baseFileName(filePath: string) {
+  const segments = filePath.split(/[/\\]/);
+  return segments[segments.length - 1] || filePath;
+}
+
 function permissionLabels(plugin: PluginInfo) {
   return plugin.permissions
     .map((permission) => t(`settings.plugins.permissions.${permission}.label`))
@@ -99,6 +127,25 @@ function fail(result: ApiResult<unknown>) {
     severity: "error",
     summary: t("settings.plugins.failed"),
     detail: result.error?.message,
+    life: 5000,
+  });
+}
+
+function failMessage(detail: string) {
+  toast.add({
+    severity: "error",
+    summary: t("settings.plugins.failed"),
+    detail,
+    life: 5000,
+  });
+}
+
+function notifyUnsupportedFiles(names: string[]) {
+  if (!names.length) return;
+  toast.add({
+    severity: "warn",
+    summary: t("settings.plugins.failed"),
+    detail: t("settings.plugins.unsupportedFiles", { files: names.join(", ") }),
     life: 5000,
   });
 }
@@ -120,27 +167,158 @@ function saveSetting(plugin: PluginInfo, key: string, value: unknown) {
   void run(() => setPluginSettings(plugin.id, values));
 }
 
-async function reviewPackage(fileName: string, bytes: number[]) {
-  busy.value = true;
-  const result = await inspectPlugin(fileName, bytes);
-  busy.value = false;
-  if (result.success && result.data) {
-    review.value = { info: result.data, install: { fileName, bytes } };
+function resetBatchProgress() {
+  reviewQueue.value = [];
+  batchTotal.value = 0;
+  batchPosition.value = 0;
+  batchInstalledCount.value = 0;
+}
+
+function enqueueReviews(items: Review[]) {
+  if (!items.length) return;
+  if (reviewQueue.value.length === 0) {
+    reviewQueue.value = items;
+    batchTotal.value = items.length;
+    batchPosition.value = 1;
+    batchInstalledCount.value = 0;
   } else {
-    fail(result);
+    reviewQueue.value = [...reviewQueue.value, ...items];
+    batchTotal.value += items.length;
   }
 }
 
-async function pickFile(event: Event) {
+async function reviewPackages(packages: PendingPackage[]) {
+  if (!packages.length) return;
+  busy.value = true;
+  const inspected: Review[] = [];
+  try {
+    for (const pkg of packages) {
+      const result = await inspectPlugin(pkg.fileName, pkg.bytes);
+      if (result.success && result.data) {
+        inspected.push({
+          info: result.data,
+          install: { fileName: pkg.fileName, bytes: pkg.bytes, fromUrl: pkg.fromUrl },
+        });
+      } else {
+        failMessage(`${pkg.fileName}: ${result.error?.message || t("settings.plugins.failed")}`);
+      }
+    }
+  } finally {
+    busy.value = false;
+  }
+  enqueueReviews(inspected);
+}
+
+async function handleSelectedFiles(fileList: File[]) {
+  if (!fileList.length) return;
+  if (!props.enabled) {
+    toast.add({
+      severity: "info",
+      summary: t("settings.plugins.title"),
+      detail: t("settings.plugins.dropDisabledHint"),
+      life: 4000,
+    });
+    return;
+  }
+  const unsupported: string[] = [];
+  const packages: PendingPackage[] = [];
+  for (const file of fileList) {
+    if (!isSupportedPackageName(file.name)) {
+      unsupported.push(file.name);
+      continue;
+    }
+    packages.push({
+      fileName: file.name,
+      bytes: Array.from(new Uint8Array(await file.arrayBuffer())),
+    });
+  }
+  notifyUnsupportedFiles(unsupported);
+  await reviewPackages(packages);
+}
+
+async function handleDroppedPaths(paths: string[]) {
+  if (!paths.length) return;
+  if (!props.enabled) {
+    toast.add({
+      severity: "info",
+      summary: t("settings.plugins.title"),
+      detail: t("settings.plugins.dropDisabledHint"),
+      life: 4000,
+    });
+    return;
+  }
+  const unsupported: string[] = [];
+  const packages: PendingPackage[] = [];
+  busy.value = true;
+  try {
+    for (const filePath of paths) {
+      const name = baseFileName(filePath);
+      if (!isSupportedPackageName(name)) {
+        unsupported.push(name);
+        continue;
+      }
+      const result = await readDroppedPluginFile(filePath);
+      if (result.success && result.data) {
+        packages.push({
+          fileName: result.data.fileName,
+          bytes: result.data.bytes,
+        });
+      } else {
+        failMessage(`${name}: ${result.error?.message || t("settings.plugins.failed")}`);
+      }
+    }
+  } finally {
+    busy.value = false;
+  }
+  notifyUnsupportedFiles(unsupported);
+  await reviewPackages(packages);
+}
+
+async function pickFiles(event: Event) {
   const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
+  const files = input.files ? Array.from(input.files) : [];
   input.value = "";
-  if (!file) return;
-  await reviewPackage(file.name, Array.from(new Uint8Array(await file.arrayBuffer())));
+  await handleSelectedFiles(files);
+}
+
+function handleDragEnter(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  htmlDragDepth.value += 1;
+  dragging.value = true;
+}
+
+function handleDragOver(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "copy";
+  }
+  dragging.value = true;
+}
+
+function handleDragLeave(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  htmlDragDepth.value = Math.max(0, htmlDragDepth.value - 1);
+  if (htmlDragDepth.value === 0) {
+    dragging.value = false;
+  }
+}
+
+async function handleDrop(event: DragEvent) {
+  event.preventDefault();
+  htmlDragDepth.value = 0;
+  dragging.value = false;
+  const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
+  if (files.length) {
+    await handleSelectedFiles(files);
+  }
 }
 
 async function downloadFromUrl() {
   const address = url.value.trim();
+  if (!address) return;
   busy.value = true;
   const result = await downloadPlugin(address);
   busy.value = false;
@@ -148,25 +326,75 @@ async function downloadFromUrl() {
     fail(result);
     return;
   }
-  await reviewPackage(new URL(address).pathname.split("/").pop() ?? "", result.data);
+  let fileName = "";
+  try {
+    fileName = new URL(address).pathname.split("/").pop() ?? "";
+  } catch {
+    fileName = address.split("/").pop() ?? "";
+  }
+  await reviewPackages([{ fileName, bytes: result.data, fromUrl: true }]);
 }
 
 function toggle(plugin: PluginInfo, enabled: boolean) {
   if (enabled) {
-    review.value = { info: plugin };
+    enqueueReviews([{ info: plugin }]);
     return;
   }
   void run(() => setPluginEnabled(plugin.id, false));
 }
 
+function advanceQueue(installed: boolean) {
+  if (installed) {
+    batchInstalledCount.value += 1;
+  }
+  const remaining = reviewQueue.value.slice(1);
+  if (remaining.length > 0) {
+    reviewQueue.value = remaining;
+    batchPosition.value += 1;
+    return;
+  }
+  const totalInstalled = batchInstalledCount.value;
+  const wasBatch = batchTotal.value > 1;
+  resetBatchProgress();
+  if (wasBatch && totalInstalled > 0) {
+    toast.add({
+      severity: "success",
+      summary: t("settings.plugins.batchInstalledSummary"),
+      detail: t("settings.plugins.batchInstalledDetail", { count: totalInstalled }),
+      life: 3500,
+    });
+  }
+}
+
 async function approve() {
-  const current = review.value!;
-  review.value = null;
+  const current = review.value;
+  if (!current) return;
+  let ok = false;
   if (current.install) {
-    const { fileName, bytes } = current.install;
-    if (await run(() => installPlugin(fileName, bytes))) url.value = "";
+    const { fileName, bytes, fromUrl } = current.install;
+    ok = await run(() => installPlugin(fileName, bytes));
+    if (ok && fromUrl) url.value = "";
   } else {
-    await run(() => setPluginEnabled(current.info.id, true));
+    ok = await run(() => setPluginEnabled(current.info.id, true));
+  }
+  advanceQueue(ok);
+}
+
+function skipCurrent() {
+  advanceQueue(false);
+}
+
+function cancelReview() {
+  const totalInstalled = batchInstalledCount.value;
+  const wasBatch = batchTotal.value > 1;
+  resetBatchProgress();
+  if (wasBatch && totalInstalled > 0) {
+    toast.add({
+      severity: "success",
+      summary: t("settings.plugins.batchInstalledSummary"),
+      detail: t("settings.plugins.batchInstalledDetail", { count: totalInstalled }),
+      life: 3500,
+    });
   }
 }
 
@@ -185,6 +413,26 @@ onMounted(async () => {
       fail(result);
     }
   }
+
+  try {
+    unlistenDragDrop = await getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type === "enter" || event.payload.type === "over") {
+        dragging.value = true;
+      } else if (event.payload.type === "leave") {
+        dragging.value = false;
+      } else if (event.payload.type === "drop") {
+        dragging.value = false;
+        void handleDroppedPaths(event.payload.paths);
+      }
+    });
+  } catch {
+    // Ignore outside the Tauri desktop runtime; HTML5 drag-drop still works in browser preview.
+  }
+});
+
+onBeforeUnmount(() => {
+  unlistenDragDrop?.();
+  unlistenDragDrop = null;
 });
 </script>
 
@@ -200,7 +448,15 @@ onMounted(async () => {
     @save-setting="(key, value) => saveSetting(activePlugin!, key, value)"
   />
 
-  <div v-else class="workspace-grid">
+  <div
+    v-else
+    class="workspace-grid"
+    :class="{ 'plugins-workspace--dragging': dragging }"
+    @dragenter="handleDragEnter"
+    @dragover="handleDragOver"
+    @dragleave="handleDragLeave"
+    @drop="handleDrop"
+  >
     <header class="page-header">
       <h2>{{ t("app.sections.extensions.title") }}</h2>
       <div class="page-actions">
@@ -317,7 +573,7 @@ onMounted(async () => {
             <h3>{{ t("settings.plugins.install") }}</h3>
           </div>
         </div>
-        <div class="surface-group">
+        <div class="surface-group surface-group--stack">
           <div class="plugin-install-bar">
             <InputText
               v-model="url"
@@ -355,8 +611,22 @@ onMounted(async () => {
                 <template #icon><FolderOpen :size="15" /></template>
               </Button>
             </div>
-            <input ref="fileInput" type="file" accept=".zip,.wasm" class="sr-only" @change="pickFile" />
+            <input ref="fileInput" type="file" accept=".zip,.wasm" multiple class="sr-only" @change="pickFiles" />
           </div>
+
+          <button
+            type="button"
+            class="plugin-dropzone"
+            :class="{ 'plugin-dropzone--active': dragging }"
+            :disabled="busy"
+            @click="fileInput?.click()"
+          >
+            <span class="plugin-dropzone-icon"><Upload :size="18" /></span>
+            <span class="plugin-dropzone-copy">
+              <strong>{{ dragging ? t("settings.plugins.dropActive") : t("settings.plugins.dropTitle") }}</strong>
+              <small>{{ t("settings.plugins.dropHint") }}</small>
+            </span>
+          </button>
         </div>
       </section>
     </div>
@@ -374,9 +644,14 @@ onMounted(async () => {
           <Puzzle :size="20" />
         </span>
         <div class="plugin-review-heading">
-          <strong class="plugin-review-title">
-            {{ review.install ? t("settings.plugins.reviewInstall") : t("settings.plugins.reviewEnable") }}
-          </strong>
+          <div class="plugin-review-title-row">
+            <strong class="plugin-review-title">
+              {{ review.install ? t("settings.plugins.reviewInstall") : t("settings.plugins.reviewEnable") }}
+            </strong>
+            <span v-if="isBatchReview" class="plugin-review-batch-badge">
+              {{ t("settings.plugins.reviewBatchProgress", { current: batchPosition, total: batchTotal }) }}
+            </span>
+          </div>
           <span class="plugin-review-meta">
             <code>{{ review.info.id }}</code>
             <span>v{{ review.info.version }}</span>
@@ -431,10 +706,25 @@ onMounted(async () => {
       </div>
     </template>
     <template #footer>
-      <Button :label="t('settings.plugins.cancel')" severity="secondary" text @click="review = null" />
+      <Button
+        :label="isBatchReview ? t('settings.plugins.cancelAll') : t('settings.plugins.cancel')"
+        severity="secondary"
+        text
+        :disabled="busy"
+        @click="cancelReview"
+      />
+      <Button
+        v-if="reviewQueue.length > 1"
+        :label="t('settings.plugins.skip')"
+        severity="secondary"
+        text
+        :disabled="busy"
+        @click="skipCurrent"
+      />
       <Button
         :label="review?.install ? t('settings.plugins.approveInstall') : t('settings.plugins.approveEnable')"
         :severity="review?.info.permissions.some(isSensitive) ? 'danger' : undefined"
+        :loading="busy"
         @click="approve"
       />
     </template>

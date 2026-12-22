@@ -15,7 +15,7 @@
 //!
 //! `docs/plugins.md` documents every payload.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -52,6 +52,74 @@ const MEMORY_MAX_PAGES: u32 = 256;
 const DEFAULT_PROVIDE_INTERVAL_MS: u64 = 10_000;
 const RELOAD_DEBOUNCE: Duration = Duration::from_millis(300);
 const SITE_CARD_CSS_MAX_LENGTH: usize = 8_000;
+const MAX_DROPPED_PLUGIN_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DroppedPluginFile {
+    pub file_name: String,
+    pub bytes: Vec<u8>,
+}
+
+static DROPPED_PLUGIN_FILES: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+
+fn dropped_files() -> &'static Mutex<HashSet<PathBuf>> {
+    DROPPED_PLUGIN_FILES.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+fn is_supported_plugin_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip") || ext.eq_ignore_ascii_case("wasm"))
+}
+
+/// Records file paths from a native OS drag-and-drop onto the main window so the
+/// frontend can read only user-dropped `.zip` / `.wasm` plugin packages.
+pub fn register_dropped_paths(paths: &[PathBuf]) {
+    let mut allowed = dropped_files()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    allowed.clear();
+    for path in paths {
+        if is_supported_plugin_path(path) && path.is_file() {
+            allowed.insert(path.clone());
+        }
+    }
+}
+
+/// Reads and consumes a `.zip` or `.wasm` plugin file previously dropped onto the window.
+pub fn read_dropped_file(raw_path: &str) -> Result<DroppedPluginFile, String> {
+    let path = PathBuf::from(raw_path);
+    let was_dropped = {
+        let mut allowed = dropped_files()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        allowed.remove(&path)
+    };
+    if !was_dropped {
+        return Err(format!("dropped plugin path is not authorized: {raw_path}"));
+    }
+    if !is_supported_plugin_path(&path) {
+        return Err(format!("unsupported plugin file: {raw_path}"));
+    }
+    let metadata = std::fs::metadata(&path).map_err(|error| error.to_string())?;
+    if !metadata.is_file() {
+        return Err(format!("plugin path is not a file: {raw_path}"));
+    }
+    if metadata.len() > MAX_DROPPED_PLUGIN_BYTES {
+        return Err(format!(
+            "plugin file exceeds {} MiB limit",
+            MAX_DROPPED_PLUGIN_BYTES / (1024 * 1024)
+        ));
+    }
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| format!("invalid plugin file name: {raw_path}"))?;
+    let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+    Ok(DroppedPluginFile { file_name, bytes })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]

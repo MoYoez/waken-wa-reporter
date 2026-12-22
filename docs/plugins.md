@@ -47,11 +47,12 @@
 
 | 方式 | 做法 |
 | --- | --- |
-| 本地文件 | 点安装行的文件按钮，选择 `.zip` 插件包或单个 `.wasm` |
+| 拖入安装 | 直接将一个或多个 `.zip` 插件包或 `.wasm` 拖进「扩展」页即可，支持批量逐一确认权限 |
+| 本地文件 | 点安装行的文件按钮或拖放区，可一次选择一个或多个 `.zip` / `.wasm` |
 | URL | 填写插件地址，点下载按钮 |
 | 插件目录 | 点「打开插件目录」，把插件文件夹直接放进去 |
 
-前两种方式会先弹出权限确认框，确认后才安装并启用。直接放进目录的插件默认不运行，需要在列表里打开开关并确认权限。
+前三种方式会先弹出权限确认框，确认后才安装并启用（多文件时按队列逐一审核，可跳过或取消全部）。直接放进目录的插件默认不运行，需要在列表里打开开关并确认权限。
 
 插件更新后如果请求的权限变了（包括热重载），会自动停用并显示「权限有变化」，重新打开开关并确认后才会运行。
 
@@ -347,18 +348,22 @@ settings:
 
 ### 样式（CSS 覆盖）
 
-`ui.style` 的样式表加在客户端自己的样式之后，可以覆盖任意规则。最稳定的是覆盖颜色变量：
+`ui.style` **必须是相对插件目录的 CSS 文件路径**（如 `ui/style.css`，不能把整段 CSS 内联写进 `plugin.yaml`）。样式表加在客户端自己的样式之后，建议优先覆写固定变量（完整变量表与版本锁定规范见 [`plugin-market/GUIDE.md`](https://github.com/Waken-Wa/plugin-market/blob/main/GUIDE.md)）：
 
 ```css
 :root {
-  --accent: #7c3aed;     /* 主色 */
-  --body: #fffdf8;       /* 内容盒子的底色 */
-  --well: #f4f1ea;       /* 窗口框架、输入框底色 */
-  --radius: 14px;        /* 盒子和面板圆角 */
+  --accent: #7c3aed;        /* 主强调色 */
+  --accent-faint: #ede9fe;  /* 主色浅底容器 */
+  --body: #fffdf8;          /* 主面板与抬升控件底色 */
+  --surface-group: #f7f4ec; /* 分组卡片底色 */
+  --well: #f4f1ea;          /* 窗口外框与侧栏底色 */
+  --radius-panel: 20px;     /* 主面板圆角 */
+  --radius-group: 14px;     /* 分组卡片圆角 */
+  --radius-field: 10px;     /* 输入框圆角 */
 }
 ```
 
-类名可能随客户端版本调整，覆盖具体元素时请固定客户端版本测试。
+不要在客户端主题里混用网站端变量（`--foreground` / `--background`）。类名可能随客户端版本调整，覆盖具体元素时请固定目标客户端版本测试。
 
 ### 界面脚本
 
@@ -466,20 +471,21 @@ extern "ExtismHost" {
 
 ## 构建
 
-用 Rust 时，依赖 [extism-pdk](https://crates.io/crates/extism-pdk)：
+用 Rust 时，依赖 [extism-pdk](https://crates.io/crates/extism-pdk)，**建议精确锁定依赖版本**（与官方 [`plugin-market`](https://github.com/Waken-Wa/plugin-market/blob/main/GUIDE.md) 保持一致）：
 
 ```toml
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-extism-pdk = "1"
-serde_json = "1"
+extism-pdk = "=1.4.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 ```
 
 ```bash
 rustup target add wasm32-wasip1
-cargo build --release --target wasm32-wasip1
+cargo build --release --locked --target wasm32-wasip1
 ```
 
 需要读文件（`allowed_paths`）时必须编译为 `wasm32-wasip1`；不读文件的插件也可以用 `wasm32-unknown-unknown`。把产物改名为 `plugin.wasm`，和 `plugin.yaml`、`ui/` 一起打成 zip。官方插件的打包脚本见 [`plugin-market/package.sh`](https://github.com/Waken-Wa/plugin-market/blob/main/package.sh)。

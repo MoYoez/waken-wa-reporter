@@ -136,6 +136,8 @@ pub struct ClientCapabilities {
     pub qr_import: bool,
     pub persistent_notification: bool,
     pub updater: bool,
+    /// Optional WebView DevTools toggle (desktop only).
+    pub devtools: bool,
 }
 
 #[cfg(desktop)]
@@ -150,6 +152,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         qr_import: false,
         persistent_notification: false,
         updater: true,
+        devtools: true,
     }
 }
 
@@ -165,6 +168,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         qr_import: true,
         persistent_notification: true,
         updater: false,
+        devtools: false,
     }
 }
 
@@ -180,6 +184,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         qr_import: false,
         persistent_notification: false,
         updater: false,
+        devtools: false,
     }
 }
 
@@ -195,6 +200,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         qr_import: false,
         persistent_notification: false,
         updater: false,
+        devtools: false,
     }
 }
 
@@ -302,6 +308,9 @@ pub struct ClientConfig {
     /// Master switch for WASM plugins; off until the user turns it on in Settings.
     #[serde(default)]
     pub plugins_enabled: bool,
+    /// Optional switch allowing the desktop WebView DevTools to be opened for debugging.
+    #[serde(default)]
+    pub devtools_enabled: bool,
     #[serde(default = "default_android_reporter_notification_enabled")]
     pub android_reporter_notification_enabled: bool,
 }
@@ -334,6 +343,7 @@ impl Default for ClientConfig {
             media_play_source_blocklist: Vec::new(),
             launch_on_startup: false,
             plugins_enabled: false,
+            devtools_enabled: false,
             android_reporter_notification_enabled: default_android_reporter_notification_enabled(),
         }
     }

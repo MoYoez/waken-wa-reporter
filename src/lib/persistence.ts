@@ -79,6 +79,7 @@ export const defaultClientConfig = (): ClientConfig => ({
   mediaPlaySourceRules: [],
   launchOnStartup: false,
   pluginsEnabled: false,
+  devtoolsEnabled: false,
   androidReporterNotificationEnabled: false,
 });
 
