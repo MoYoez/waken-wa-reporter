@@ -1,4 +1,5 @@
-//! Desktop auto-updater with selectable Stable and Nightly release channels.
+//! Desktop updater with selectable Stable and Nightly release channels.
+//! Nothing is downloaded or installed until the user asks for it.
 
 use serde::Serialize;
 use tauri::{AppHandle, Url};

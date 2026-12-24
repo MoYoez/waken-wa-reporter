@@ -1,6 +1,6 @@
 import { watch, type Ref } from "vue";
 
-import { checkAppUpdate, installAppUpdate, restartApp } from "@/lib/api";
+import { checkAppUpdate } from "@/lib/api";
 import type { NotifyPayload } from "@/lib/notify";
 import type { ClientCapabilities, ClientConfig } from "@/types";
 
@@ -12,6 +12,7 @@ interface UseDesktopUpdaterOptions {
   hydrated: Ref<boolean>;
 }
 
+/** Checks once at startup and only tells the user; installing is up to them on the About card. */
 export function useDesktopUpdater(options: UseDesktopUpdaterOptions) {
   let checked = false;
   let checking = false;
@@ -25,8 +26,7 @@ export function useDesktopUpdater(options: UseDesktopUpdaterOptions) {
     checking = true;
 
     try {
-      const channel = options.persistedConfig.value.updateChannel;
-      const checkResult = await checkAppUpdate(channel);
+      const checkResult = await checkAppUpdate(options.persistedConfig.value.updateChannel);
       if (!checkResult.success) {
         throw new Error(checkResult.error?.message || options.t("app.notify.updateFailedDetail"));
       }
@@ -38,27 +38,13 @@ export function useDesktopUpdater(options: UseDesktopUpdaterOptions) {
       options.notify({
         severity: "info",
         summary: options.t("app.notify.updateAvailable", { version: update.version }),
-        detail: options.t("app.notify.updateDownloading"),
-        life: 5000,
+        detail: options.t("app.notify.updateAvailableDetail"),
+        life: 8000,
       });
-
-      const installResult = await installAppUpdate(channel);
-      if (!installResult.success) {
-        throw new Error(installResult.error?.message || options.t("app.notify.updateFailedDetail"));
-      }
-
-      options.notify({
-        severity: "success",
-        summary: options.t("app.notify.updateInstalled", { version: update.version }),
-        detail: options.t("app.notify.updateRestarting"),
-        life: 3500,
-      });
-
-      await restartApp();
     } catch (error) {
       options.notify({
         severity: "warn",
-        summary: options.t("app.notify.updateFailed"),
+        summary: options.t("app.notify.updateCheckFailed"),
         detail: error instanceof Error ? error.message : options.t("app.notify.updateFailedDetail"),
         life: 6000,
       });

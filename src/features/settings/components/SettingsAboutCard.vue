@@ -24,7 +24,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const version = ref("");
-const checking = ref(false);
+const busy = ref(false);
 const checkResult = ref<
   | { kind: "idle" }
   | { kind: "uptodate" }
@@ -52,7 +52,7 @@ onMounted(async () => {
 watch(
   () => props.updateChannel,
   () => {
-    if (!checking.value) {
+    if (!busy.value) {
       checkResult.value = { kind: "idle" };
     }
   },
@@ -67,12 +67,10 @@ async function openExternal(url: string) {
 }
 
 async function handleCheckForUpdate() {
-  if (checking.value) return;
-  checking.value = true;
+  busy.value = true;
   checkResult.value = { kind: "idle" };
   try {
-    const channel = props.updateChannel;
-    const result = await checkAppUpdate(channel);
+    const result = await checkAppUpdate(props.updateChannel);
     if (!result.success) {
       throw new Error(result.error?.message || t("app.notify.updateFailedDetail"));
     }
@@ -81,10 +79,24 @@ async function handleCheckForUpdate() {
       checkResult.value = { kind: "uptodate" };
       return;
     }
-    checkResult.value = { kind: "installing", nextVersion: update.version };
-    const installResult = await installAppUpdate(channel);
-    if (!installResult.success) {
-      throw new Error(installResult.error?.message || t("app.notify.updateFailedDetail"));
+    checkResult.value = { kind: "available", nextVersion: update.version };
+  } catch (error) {
+    checkResult.value = {
+      kind: "error",
+      message: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function handleInstallUpdate(nextVersion: string) {
+  busy.value = true;
+  checkResult.value = { kind: "installing", nextVersion };
+  try {
+    const result = await installAppUpdate(props.updateChannel);
+    if (!result.success) {
+      throw new Error(result.error?.message || t("app.notify.updateFailedDetail"));
     }
     await restartApp();
   } catch (error) {
@@ -93,7 +105,7 @@ async function handleCheckForUpdate() {
       message: error instanceof Error ? error.message : String(error),
     };
   } finally {
-    checking.value = false;
+    busy.value = false;
   }
 }
 </script>
@@ -112,17 +124,26 @@ async function handleCheckForUpdate() {
           <span>{{ t("settings.about.version") }}</span>
           <small class="setting-value--mono">{{ version || "-" }}</small>
           <small v-if="checkResult.kind === 'uptodate'">{{ t("settings.about.upToDate") }}</small>
+          <small v-else-if="checkResult.kind === 'available'">
+            {{ t("settings.about.available", { version: checkResult.nextVersion }) }}
+          </small>
           <small v-else-if="checkResult.kind === 'installing'">
             {{ t("settings.about.installing", { version: checkResult.nextVersion }) }}
           </small>
           <small v-else-if="checkResult.kind === 'error'" class="field-help-error">{{ checkResult.message }}</small>
         </div>
         <Button
-          v-if="updaterSupported"
+          v-if="checkResult.kind === 'available'"
+          :label="t('settings.about.installUpdate')"
+          size="small"
+          @click="handleInstallUpdate(checkResult.nextVersion)"
+        />
+        <Button
+          v-else-if="updaterSupported"
           :label="t('settings.about.checkUpdate')"
           severity="secondary"
           size="small"
-          :loading="checking"
+          :loading="busy"
           @click="handleCheckForUpdate"
         />
       </div>
