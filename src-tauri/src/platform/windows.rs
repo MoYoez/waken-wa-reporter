@@ -128,6 +128,7 @@ pub fn get_foreground_snapshot() -> Result<ForegroundSnapshot, String> {
         process_title,
         screen_locked: None,
         screen_interactive: None,
+        do_not_disturb: None,
     })
 }
 
@@ -175,6 +176,7 @@ pub fn get_foreground_snapshot_for_reporting(
         process_title,
         screen_locked: None,
         screen_interactive: None,
+        do_not_disturb: None,
     })
 }
 

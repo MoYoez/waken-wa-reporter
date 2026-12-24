@@ -44,6 +44,7 @@ struct AndroidForegroundSnapshot {
     process_title: String,
     screen_locked: Option<bool>,
     screen_interactive: Option<bool>,
+    do_not_disturb: Option<bool>,
     usage_access_granted: bool,
     error: Option<String>,
 }
@@ -97,6 +98,7 @@ pub fn get_foreground_snapshot_for_reporting(
         process_title: snapshot.process_title,
         screen_locked: Some(screen_locked),
         screen_interactive: Some(screen_interactive),
+        do_not_disturb: snapshot.do_not_disturb,
     })
 }
 

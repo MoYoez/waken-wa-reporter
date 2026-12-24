@@ -43,6 +43,7 @@ pub(super) fn get_foreground_snapshot_x11_for_reporting(
         process_title,
         screen_locked: None,
         screen_interactive: None,
+        do_not_disturb: None,
     })
 }
 

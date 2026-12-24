@@ -19,9 +19,7 @@
 //!
 //! `docs/plugins.md` documents every payload.
 
-use std::collections::BTreeMap;
-#[cfg(desktop)]
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -50,7 +48,10 @@ const STAGING_PREFIX: &str = ".staging-";
 /// Tells Wasmtime where to keep compiled plugins; written when the host starts.
 const CACHE_CONFIG_FILE: &str = "plugin-cache.toml";
 const CACHE_DIR: &str = "plugins";
-const CHANGED_EVENT: &str = "plugins-changed";
+const BROADCASTS_DIR: &str = "broadcasts";
+const MAX_BROADCAST_ACTION_LEN: usize = 128;
+const MAX_BROADCAST_KEY_EXTRA_LEN: usize = 64;
+pub(crate) const CHANGED_EVENT: &str = "plugins-changed";
 /// Config key the host adds so plugins can localize their output.
 const LOCALE_CONFIG_KEY: &str = "waken.locale";
 /// Config key with the local UTC offset; WASI has no time zone database.
@@ -277,6 +278,50 @@ pub struct PluginManifest {
     /// Local endpoints the plugin may open through the IPC Bridge, e.g. `discord-ipc-*`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ipc: Vec<String>,
+    /// Android broadcasts the plugin subscribes to, mounted under `/broadcasts/<action>`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub broadcasts: Vec<BroadcastSpec>,
+}
+
+/// An Android broadcast a plugin subscribes to, with an optional explicit snapshot
+/// request sent when the background listener starts.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BroadcastSpec {
+    /// Intent action to listen for, e.g. `com.bandport.health.ACTION_STATE_EVENT`.
+    pub action: String,
+    /// Optional explicit request action sent when subscribing, e.g.
+    /// `com.bandport.health.ACTION_REQUEST_STATE`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_action: Option<String>,
+    /// Target package for `request_action` (required whenever `request_action` is set).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_package: Option<String>,
+    /// Optional string extra key used to store the latest payload per sub-event type
+    /// under `/broadcasts/<action>/by_type/<value>.json`. Defaults to `event_type`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_extra: Option<String>,
+}
+
+/// Frontend view of a `BroadcastSpec` (camelCase for TypeScript).
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BroadcastInfo {
+    pub action: String,
+    pub request_action: Option<String>,
+    pub request_package: Option<String>,
+    pub key_extra: Option<String>,
+}
+
+impl From<&BroadcastSpec> for BroadcastInfo {
+    fn from(spec: &BroadcastSpec) -> Self {
+        Self {
+            action: spec.action.clone(),
+            request_action: spec.request_action.clone(),
+            request_package: spec.request_package.clone(),
+            key_extra: spec.key_extra.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -339,6 +384,8 @@ pub enum Permission {
     Filesystem,
     /// Can talk to local programs through the `ipc` endpoints.
     LocalIpc,
+    /// Can receive Android broadcasts declared in `broadcasts` and send declared requests.
+    Broadcast,
     /// Runs a script inside the client with full access to it.
     UiScript,
     /// Receives every action and its result (`after_action`), e.g. to forward it as a webhook.
@@ -360,6 +407,9 @@ impl PluginManifest {
         }
         if !self.ipc.is_empty() {
             permissions.push(Permission::LocalIpc);
+        }
+        if !self.broadcasts.is_empty() {
+            permissions.push(Permission::Broadcast);
         }
         if self.ui.as_ref().is_some_and(|ui| ui.script.is_some()) {
             permissions.push(Permission::UiScript);
@@ -403,6 +453,8 @@ struct Approval {
     allowed_hosts: Vec<String>,
     allowed_paths: BTreeMap<String, String>,
     ipc: Vec<String>,
+    #[serde(default)]
+    broadcasts: Vec<BroadcastSpec>,
 }
 
 impl Approval {
@@ -412,6 +464,7 @@ impl Approval {
             allowed_hosts: manifest.allowed_hosts.clone(),
             allowed_paths: manifest.allowed_paths.clone(),
             ipc: manifest.ipc.clone(),
+            broadcasts: manifest.broadcasts.clone(),
         }
     }
 }
@@ -430,6 +483,7 @@ pub struct PluginInfo {
     pub allowed_hosts: Vec<String>,
     pub allowed_paths: Vec<PathMount>,
     pub ipc: Vec<String>,
+    pub broadcasts: Vec<BroadcastInfo>,
     pub settings: Vec<SettingSpec>,
     pub values: Map<String, Value>,
     pub ui: Option<UiSpec>,
@@ -470,6 +524,11 @@ fn info(
             })
             .collect(),
         ipc: manifest.ipc.clone(),
+        broadcasts: manifest
+            .broadcasts
+            .iter()
+            .map(BroadcastInfo::from)
+            .collect(),
         settings: manifest.settings.clone(),
         values,
         ui: manifest.ui.clone(),
@@ -488,7 +547,15 @@ struct LoadedPlugin {
     /// `None` until the current permissions are approved.
     instance: Option<Mutex<Plugin>>,
     permissions_changed: bool,
-    provide_cache: Mutex<Option<(Instant, Option<Value>)>>,
+    provide_cache: Mutex<Option<ProvideCacheEntry>>,
+}
+
+struct ProvideCacheEntry {
+    at: Instant,
+    screen_locked: Option<bool>,
+    screen_interactive: Option<bool>,
+    do_not_disturb: Option<bool>,
+    value: Option<Value>,
 }
 
 /// Sends an event to the client UI.
@@ -506,6 +573,7 @@ pub struct HostEnvironment {
 }
 
 pub struct PluginHost {
+    data_dir: PathBuf,
     dir: PathBuf,
     cache_config: PathBuf,
     locale: Box<dyn Fn() -> BackendLocale + Send + Sync>,
@@ -561,9 +629,11 @@ fn write_cache_config(environment: &HostEnvironment) -> Result<PathBuf, String> 
 pub fn init(environment: HostEnvironment) -> Result<(), String> {
     let dir = environment.data_dir.join("plugins");
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    let cache_config = write_cache_config(&environment)?;
     let host = Arc::new(PluginHost {
+        data_dir: environment.data_dir,
         dir,
-        cache_config: write_cache_config(&environment)?,
+        cache_config,
         locale: environment.locale,
         events: environment.events,
         plugins: RwLock::new(Vec::new()),
@@ -733,16 +803,29 @@ impl PluginHost {
                 .interval_ms
                 .unwrap_or(DEFAULT_PROVIDE_INTERVAL_MS),
         );
+        let screen_locked = input.get("screen_locked").and_then(Value::as_bool);
+        let screen_interactive = input.get("screen_interactive").and_then(Value::as_bool);
+        let do_not_disturb = input.get("do_not_disturb").and_then(Value::as_bool);
         let mut cache = plugin.provide_cache.lock().unwrap();
-        if let Some((at, value)) = cache.as_ref() {
-            if at.elapsed() < interval {
-                return Ok(value.clone());
+        if let Some(entry) = cache.as_ref() {
+            if entry.at.elapsed() < interval
+                && entry.screen_locked == screen_locked
+                && entry.screen_interactive == screen_interactive
+                && entry.do_not_disturb == do_not_disturb
+            {
+                return Ok(entry.value.clone());
             }
         }
         let value = self
             .call(plugin, Hook::Provide, input)?
             .filter(|value| !value.is_null());
-        *cache = Some((Instant::now(), value.clone()));
+        *cache = Some(ProvideCacheEntry {
+            at: Instant::now(),
+            screen_locked,
+            screen_interactive,
+            do_not_disturb,
+            value: value.clone(),
+        });
         Ok(value)
     }
 }
@@ -754,6 +837,46 @@ pub fn has_force_rewrite() -> bool {
             .iter()
             .any(|plugin| plugin.manifest.force_rewrite && plugin.instance.is_some())
     })
+}
+
+/// Deduplicated broadcast subscriptions across all enabled plugins.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn active_broadcasts() -> Vec<BroadcastSpec> {
+    let Some(host) = host() else {
+        return Vec::new();
+    };
+    let mut specs: Vec<BroadcastSpec> = host
+        .snapshot()
+        .iter()
+        .filter(|plugin| plugin.instance.is_some())
+        .flat_map(|plugin| plugin.manifest.broadcasts.iter().cloned())
+        .collect();
+    specs.sort();
+    specs.dedup();
+    specs
+}
+
+/// Clears cached `provide` results for enabled plugins subscribed to `action`,
+/// so the next sample tick reads the freshly arrived broadcast immediately.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn invalidate_provide_cache_for_broadcast(action: &str) {
+    let Some(host) = host() else {
+        return;
+    };
+    for plugin in host.snapshot() {
+        if plugin.instance.is_some()
+            && plugin
+                .manifest
+                .broadcasts
+                .iter()
+                .any(|spec| spec.action == action)
+        {
+            *plugin
+                .provide_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        }
+    }
 }
 
 impl PluginHost {
@@ -813,6 +936,17 @@ impl PluginHost {
                 expand_path(host_dir, values).filter(|dir| Path::new(dir).is_dir())
             {
                 mounts.push((expanded, PathBuf::from(guest_dir)));
+            }
+        }
+        // Each declared broadcast gets an isolated folder under `<data_dir>/broadcasts/<action>`,
+        // mounted into the plugin at `/broadcasts/<action>`.
+        for spec in &manifest.broadcasts {
+            let host_dir = self.data_dir.join(BROADCASTS_DIR).join(&spec.action);
+            if std::fs::create_dir_all(&host_dir).is_ok() && host_dir.is_dir() {
+                mounts.push((
+                    host_dir.to_string_lossy().to_string(),
+                    PathBuf::from(format!("/broadcasts/{}", spec.action)),
+                ));
             }
         }
 
@@ -924,6 +1058,7 @@ fn parse_manifest(text: &str) -> Result<PluginManifest, String> {
 /// Every manifest passes here, whether it is being installed, loaded, or enabled.
 fn validate_manifest(manifest: &PluginManifest) -> Result<(), String> {
     validate_id(&manifest.id)?;
+    validate_broadcasts(&manifest.broadcasts)?;
     if manifest.platforms.contains(&Platform::CURRENT) {
         return Ok(());
     }
@@ -934,6 +1069,79 @@ fn validate_manifest(manifest: &PluginManifest) -> Result<(), String> {
         Platform::CURRENT.name(),
         declared.join(", ")
     ))
+}
+
+fn validate_broadcasts(specs: &[BroadcastSpec]) -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for spec in specs {
+        if !is_valid_broadcast_action(&spec.action) {
+            return Err(format!("invalid broadcast action: {}", spec.action));
+        }
+        if !seen.insert(spec.action.as_str()) {
+            return Err(format!("duplicate broadcast action: {}", spec.action));
+        }
+        match (&spec.request_action, &spec.request_package) {
+            (Some(req_action), Some(req_package)) => {
+                if !is_valid_broadcast_action(req_action) {
+                    return Err(format!("invalid broadcast request_action: {req_action}"));
+                }
+                if !is_valid_android_package(req_package) {
+                    return Err(format!("invalid broadcast request_package: {req_package}"));
+                }
+            }
+            (Some(_), None) => {
+                return Err(format!(
+                    "broadcast '{}' sets request_action without request_package",
+                    spec.action
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(format!(
+                    "broadcast '{}' sets request_package without request_action",
+                    spec.action
+                ));
+            }
+            (None, None) => {}
+        }
+        if let Some(key_extra) = &spec.key_extra {
+            if !is_valid_key_extra(key_extra) {
+                return Err(format!("invalid broadcast key_extra: {key_extra}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn is_valid_broadcast_action(action: &str) -> bool {
+    !action.is_empty()
+        && action.len() <= MAX_BROADCAST_ACTION_LEN
+        && action.contains('.')
+        && !action.starts_with('.')
+        && !action.ends_with('.')
+        && !action.contains("..")
+        && action
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+fn is_valid_android_package(package: &str) -> bool {
+    if package.is_empty() || package.len() > MAX_BROADCAST_ACTION_LEN || !package.contains('.') {
+        return false;
+    }
+    package.split('.').all(|segment| {
+        let mut chars = segment.chars();
+        chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    })
+}
+
+fn is_valid_key_extra(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= MAX_BROADCAST_KEY_EXTRA_LEN
+        && !key.contains("..")
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 fn validate_id(id: &str) -> Result<(), String> {
@@ -995,6 +1203,7 @@ fn activity_input(snapshot: &ForegroundSnapshot) -> Value {
         "process_title": snapshot.process_title,
         "screen_locked": snapshot.screen_locked,
         "screen_interactive": snapshot.screen_interactive,
+        "do_not_disturb": snapshot.do_not_disturb,
         "server": server,
     })
 }
@@ -1259,6 +1468,7 @@ pub fn list() -> Vec<PluginInfo> {
                 allowed_hosts: Vec::new(),
                 allowed_paths: Vec::new(),
                 ipc: Vec::new(),
+                broadcasts: Vec::new(),
                 settings: Vec::new(),
                 values: Map::new(),
                 ui: None,
@@ -1332,6 +1542,7 @@ fn package_manifest(
             settings: Vec::new(),
             ui: None,
             ipc: Vec::new(),
+            broadcasts: Vec::new(),
         };
         validate_manifest(&manifest)?;
         Ok(manifest)
@@ -1538,5 +1749,56 @@ mod tests {
         assert_eq!(resolve_single_folder(&root, "a/b"), None);
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn validate_broadcasts_accepts_valid_and_rejects_unsafe_specs() {
+        let valid = vec![BroadcastSpec {
+            action: "com.bandport.health.ACTION_STATE_EVENT".to_string(),
+            request_action: Some("com.bandport.health.ACTION_REQUEST_STATE".to_string()),
+            request_package: Some("com.bandport.health".to_string()),
+            key_extra: Some("event_type".to_string()),
+        }];
+        assert!(validate_broadcasts(&valid).is_ok());
+
+        let traversal = vec![BroadcastSpec {
+            action: "../com.evil.ACTION".to_string(),
+            request_action: None,
+            request_package: None,
+            key_extra: None,
+        }];
+        assert!(validate_broadcasts(&traversal).is_err());
+
+        let missing_package = vec![BroadcastSpec {
+            action: "com.bandport.health.ACTION_STATE_EVENT".to_string(),
+            request_action: Some("com.bandport.health.ACTION_REQUEST_STATE".to_string()),
+            request_package: None,
+            key_extra: None,
+        }];
+        assert!(validate_broadcasts(&missing_package).is_err());
+
+        let duplicate = vec![
+            BroadcastSpec {
+                action: "com.example.A".to_string(),
+                request_action: None,
+                request_package: None,
+                key_extra: None,
+            },
+            BroadcastSpec {
+                action: "com.example.A".to_string(),
+                request_action: None,
+                request_package: None,
+                key_extra: None,
+            },
+        ];
+        assert!(validate_broadcasts(&duplicate).is_err());
+    }
+
+    #[test]
+    fn approval_deserializes_legacy_files_without_broadcasts() {
+        let legacy = r#"{"permissions":["network"],"allowed_hosts":["127.0.0.1"],"allowed_paths":{},"ipc":[]}"#;
+        let parsed: Approval = serde_json::from_str(legacy).expect("legacy approval parses");
+        assert!(parsed.broadcasts.is_empty());
+        assert_eq!(parsed.permissions, vec![Permission::Network]);
     }
 }

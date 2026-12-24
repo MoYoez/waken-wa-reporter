@@ -22,7 +22,9 @@ import java.util.concurrent.Executors
 // Loaded by the service process, which has no Activity, WebView or Tauri event loop.
 internal object ReporterNative {
     init { System.loadLibrary("waken_wa_preview_ui_lib") }
-    external fun start(dataDir: String, collector: Class<*>): Boolean
+    external fun start(dataDir: String, collector: Class<*>, broadcastBridge: Class<*>): Boolean
+    external fun broadcasts(): String
+    external fun onBroadcast(action: String)
     external fun wake()
     external fun stop()
     external fun snapshot(): String
@@ -136,14 +138,26 @@ class WakenForegroundService : Service() {
         val run = ++generation
         val dir = dataDir.absolutePath
         worker.execute {
-            val result = runCatching { ReporterNative.start(dir, AndroidActivityCollector::class.java) }
+            val result = runCatching {
+                val showDetails = ReporterNative.start(
+                    dir,
+                    AndroidActivityCollector::class.java,
+                    PluginBroadcastBridge::class.java,
+                )
+                showDetails to ReporterNative.broadcasts()
+            }
             main.post {
                 if (run != generation) return@post
-                result.onSuccess {
-                    details = it
+                result.onSuccess { (showDetails, initialBroadcasts) ->
+                    details = showDetails
                     ready = true
                     events = ReporterEvents(this, main) {
                         if (ready && run == generation) worker.execute { ReporterNative.wake() }
+                    }
+                    PluginBroadcastBridge.start(this, main, initialBroadcasts) { action ->
+                        if (ready && run == generation) {
+                            worker.execute { ReporterNative.onBroadcast(action) }
+                        }
                     }
                     Log.i(TAG, if (intent == null) "Reporter restored" else "Reporter started")
                     finishRequests()
@@ -199,6 +213,7 @@ class WakenForegroundService : Service() {
         ++generation
         events?.close()
         events = null
+        PluginBroadcastBridge.stop()
         main.removeCallbacks(refresh)
         if (foreground) worker.execute { ReporterNative.stop() }
         foreground = false

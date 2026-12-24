@@ -359,6 +359,7 @@ mod tests {
             process_title: "Player".into(),
             screen_locked: None,
             screen_interactive: None,
+            do_not_disturb: None,
         }
     }
 

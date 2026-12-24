@@ -35,6 +35,7 @@ pub struct ForegroundSnapshot {
     pub process_title: String,
     pub screen_locked: Option<bool>,
     pub screen_interactive: Option<bool>,
+    pub do_not_disturb: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default)]

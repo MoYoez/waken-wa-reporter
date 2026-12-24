@@ -89,6 +89,7 @@ fn get_foreground_snapshot_gnome_focused_window_dbus() -> Result<ForegroundSnaps
         process_title,
         screen_locked: None,
         screen_interactive: None,
+        do_not_disturb: None,
     })
 }
 
@@ -128,6 +129,7 @@ fn get_foreground_snapshot_kde_kdotool_for_reporting(
         process_title,
         screen_locked: None,
         screen_interactive: None,
+        do_not_disturb: None,
     })
 }
 

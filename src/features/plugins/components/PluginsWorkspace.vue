@@ -58,6 +58,7 @@ const SENSITIVE_PERMISSIONS: PluginPermission[] = [
   "network",
   "filesystem",
   "local_ipc",
+  "broadcast",
   "ui_script",
   "report_access",
 ];
@@ -711,6 +712,11 @@ onBeforeUnmount(() => {
                 </code>
               </template>
               <code v-if="permission === 'local_ipc'">{{ review.info.ipc.join(", ") }}</code>
+              <template v-if="permission === 'broadcast'">
+                <code v-for="spec in review.info.broadcasts" :key="spec.action">
+                  {{ spec.action }}<template v-if="spec.requestAction && spec.requestPackage"> ({{ spec.requestAction }} → {{ spec.requestPackage }})</template>
+                </code>
+              </template>
             </li>
           </ul>
         </div>

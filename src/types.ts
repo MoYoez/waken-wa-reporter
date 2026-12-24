@@ -319,6 +319,7 @@ export type PluginPermission =
   | "network"
   | "filesystem"
   | "local_ipc"
+  | "broadcast"
   | "ui_script"
   | "report_access"
   | "ui_style"
@@ -341,6 +342,13 @@ export interface PluginPathMount {
   guest: string;
 }
 
+export interface PluginBroadcastSpec {
+  action: string;
+  requestAction?: string | null;
+  requestPackage?: string | null;
+  keyExtra?: string | null;
+}
+
 export interface PluginInfo {
   id: string;
   name: PluginText;
@@ -353,6 +361,7 @@ export interface PluginInfo {
   allowedHosts: string[];
   allowedPaths: PluginPathMount[];
   ipc: string[];
+  broadcasts: PluginBroadcastSpec[];
   settings: PluginSettingSpec[];
   values: Record<string, unknown>;
   ui: { style?: string; script?: string } | null;

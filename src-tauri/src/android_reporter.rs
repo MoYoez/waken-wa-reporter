@@ -3,13 +3,13 @@
 use std::{
     fs,
     path::Path,
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
 };
 
 use jni::{
-    objects::{JClass, JObject, JString},
+    objects::{GlobalRef, JClass, JObject, JString, JValue},
     sys::{jboolean, jstring, JNI_FALSE},
-    JNIEnv,
+    JNIEnv, JavaVM,
 };
 use tauri::{AppHandle, Manager};
 use tauri_plugin_waken_android_activity::ReporterBridge;
@@ -24,6 +24,39 @@ use crate::{
 };
 
 static REPORTER: LazyLock<ReporterRuntime> = LazyLock::new(ReporterRuntime::new);
+static BROADCAST_BRIDGE: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
+
+fn install_broadcast_bridge(env: &JNIEnv<'_>, class: JClass<'_>) -> jni::errors::Result<()> {
+    let _ = BROADCAST_BRIDGE.set((env.get_java_vm()?, env.new_global_ref(class)?));
+    Ok(())
+}
+
+fn active_broadcasts_json() -> String {
+    serde_json::to_string(&plugins::active_broadcasts()).unwrap_or_else(|_| "[]".to_owned())
+}
+
+fn sync_broadcasts_to_kotlin() {
+    let Some((vm, class_ref)) = BROADCAST_BRIDGE.get() else {
+        return;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return;
+    };
+    let json = active_broadcasts_json();
+    let Ok(jjson) = env.new_string(json) else {
+        return;
+    };
+    let class = <&JClass>::from(class_ref.as_obj());
+    let _ = env.call_static_method(
+        class,
+        "sync",
+        "(Ljava/lang/String;)V",
+        &[JValue::Object(&jjson)],
+    );
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+}
 
 pub async fn request(
     app: AppHandle,
@@ -73,6 +106,10 @@ fn init_plugins(dir: &Path) -> Result<(), String> {
             })
         }),
         events: Arc::new(|event, _payload| {
+            if event == plugins::CHANGED_EVENT {
+                sync_broadcasts_to_kotlin();
+                return Ok(());
+            }
             Err(format!("{event}: the background process has no client UI"))
         }),
     })
@@ -96,8 +133,10 @@ pub extern "system" fn Java_com_waken_1wa_1reporter_plugin_activity_ReporterNati
     _: JObject<'_>,
     dir: JString<'_>,
     collector: JClass<'_>,
+    broadcast_bridge: JClass<'_>,
 ) -> jboolean {
     let result = install_service_collector(&env, collector)
+        .and_then(|()| install_broadcast_bridge(&env, broadcast_bridge))
         .and_then(|()| env.get_string(&dir).map(String::from))
         .map_err(|e| e.to_string())
         .and_then(|dir| start_from_disk(Path::new(&dir)));
@@ -108,6 +147,28 @@ pub extern "system" fn Java_com_waken_1wa_1reporter_plugin_activity_ReporterNati
             JNI_FALSE
         }
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_waken_1wa_1reporter_plugin_activity_ReporterNative_broadcasts(
+    env: JNIEnv<'_>,
+    _: JObject<'_>,
+) -> jstring {
+    env.new_string(active_broadcasts_json())
+        .ok()
+        .map_or(std::ptr::null_mut(), JString::into_raw)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_waken_1wa_1reporter_plugin_activity_ReporterNative_onBroadcast(
+    mut env: JNIEnv<'_>,
+    _: JObject<'_>,
+    action: JString<'_>,
+) {
+    if let Ok(action) = env.get_string(&action).map(String::from) {
+        plugins::invalidate_provide_cache_for_broadcast(&action);
+    }
+    REPORTER.wake();
 }
 
 #[no_mangle]
