@@ -7,6 +7,7 @@ const DEFAULT_CAPABILITIES: ClientCapabilities = {
   tray: true,
   platformSelfTest: true,
   plugins: true,
+  pluginFolder: true,
   autostart: true,
   qrImport: false,
   persistentNotification: false,

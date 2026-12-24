@@ -227,7 +227,9 @@ class WakenForegroundService : Service() {
                     return@execute
                 }
                 val json = ReporterNative.snapshot()
-                val (read, write) = ParcelFileDescriptor.createReliablePipe()
+                // Not a reliable pipe: closing our copy of the read end would report
+                // "closed" to the writer, and the client would then see a dead peer.
+                val (read, write) = ParcelFileDescriptor.createPipe()
                 try {
                     read.use { client.send(Message.obtain().apply { obj = it }) }
                     writer.execute {

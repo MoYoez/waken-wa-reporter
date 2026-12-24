@@ -5,7 +5,7 @@
 
 # Plugins
 
-The desktop client (Windows / macOS / Linux) runs WASM plugins on [Extism](https://extism.org). Plugins run in a sandbox and can only use the permissions declared in `plugin.yaml` and approved by you. Changes in the plugin folder reload automatically (hot reload), without restarting the client.
+The desktop client (Windows / macOS / Linux) and the Android client run WASM plugins on [Extism](https://extism.org). Plugins run in a sandbox and can only use the permissions declared in `plugin.yaml` and approved by you. Changes in the plugin folder reload automatically (hot reload), without restarting the client.
 
 ## Capability summary
 
@@ -51,6 +51,8 @@ Turn on **Plugins** in the **Extensions** sidebar tab and save. While the master
 | Local files | Click the file button or drop zone and select one or more `.zip` / `.wasm` files |
 | URL | Enter the plugin URL and click the download button |
 | Plugin folder | Click **Open plugin folder** and drop the plugin folder in |
+
+On Android, only **Local files** and **URL** are available.
 
 The first three show a permission review first; each plugin is installed and enabled only after you confirm (batches can be reviewed one by one, skipped, or cancelled). Plugins dropped into the folder stay off until you turn them on in the list and confirm their permissions.
 
@@ -116,6 +118,7 @@ name:
   zh-CN: 上报 Webhook
   en-US: Report webhook
 version: 1.0.0
+platforms: [windows, macos, linux, android]
 description:
   zh-CN: 把每次成功的上报转发到 Webhook。
   en-US: Forwards every accepted report to a webhook.
@@ -138,6 +141,7 @@ settings:
 | `id` | Yes | Plugin ID and folder name; letters, digits, `-` and `_` only |
 | `name` | Yes | Display name: a string, or one per locale (`zh-CN`, `en-US`) |
 | `version` | Yes | Version |
+| `platforms` | To support Android | Platforms the plugin supports: `windows`, `macos`, `linux`, `android`. See **Declaring platforms** below |
 | `force_rewrite` | No | With `true`, the enabled plugin's `provide` and `transform` hooks still run when the master plugin switch, foreground-app reporting, or window-title reporting is off. It forces native status rewriting only, not `metadata`, action hooks, or plugin UI. |
 | `site` | No | The website card default style. `site.card_css` is sent with the plugin card when the site declares `pluginDisplay.css`, and the cloud site stores it as a shared style on first discovery. |
 | `description` | No | Shown in the `?` next to the name; may be per locale |
@@ -152,6 +156,21 @@ settings:
 | `config` | No | Fixed string key-values, read through the Extism config API |
 
 Unknown fields make the plugin fail to load; the error shows in the plugin list.
+
+#### Declaring platforms
+
+The client checks `platforms` when a plugin is installed, loaded, and enabled. If the current platform is not listed, the plugin is not installed or run, and an error is shown.
+
+- Leaving `platforms` out means `[windows, macos, linux]`, so existing desktop plugins need no change.
+- To run on Android, a plugin must list `android`. A bare `.wasm` has no manifest and cannot declare platforms, so it installs on the desktop only.
+- Clients up to v1.0.2 do not know this field and refuse to load plugins that contain `platforms`.
+
+#### Differences on Android
+
+- `process_name` is the package name, such as `com.tencent.mm`; `process_title` is the window title, or the app name when no title is available.
+- Each plugin is loaded twice, in two processes: the background process runs the sampling hooks and `report_activity`; the UI process runs `submit_activity`, `publish_inspiration`, and `on_message`. The two copies do not share globals.
+- `waken_emit` returns an `error` in the background process, which has no UI.
+- There is no home folder, so `allowed_paths` starting with `~` are not mounted, and there are no local IPC channels of desktop programs such as Discord.
 
 #### settings
 
@@ -192,6 +211,7 @@ When a setting and a `config` key share a name, the setting wins.
 - Plugins run one after another in alphabetical `id` order.
 - Each call has a **2-second** limit and **16 MiB** of memory. Read large files in batches: keep your progress in plugin memory and continue on the next call (see the AI agent status plugin).
 - A plugin instance lives as long as the plugin is loaded, so globals survive between calls; a reload (hot reload, settings change, re-enable) starts fresh.
+- While foreground-app or window-title reporting is off, only plugins with `force_rewrite: true` see the real value; other plugins see an empty string. A field no plugin rewrites is not reported.
 - `force_rewrite: true` makes only `provide` and `transform` independent of the reporting switches. It does not run other hooks and does not run a plugin that is disabled or unapproved.
 - When a call fails (timeout, crash, output that is not JSON), the error shows in the plugin list and the current step stops:
   - A sample hook fails: this sample is not reported
@@ -233,7 +253,7 @@ These run only during background sync and work on the captured foreground state.
 }
 ```
 
-`server` holds the capabilities the site declares in `/api/activity/verify`, read once when background sync starts; older sites do not declare any, and it is `null`. Plugins can use it to decide what to send; see "Showing up on the site" below.
+`server` holds the capabilities the site declares in `/api/activity/verify`, read once when background sync starts. If that fails (no network, device awaiting approval) it is `null` until it is read again after the next accepted report. Older sites do not declare any, and it stays `null`. Plugins can use it to decide what to send; see "Showing up on the site" below.
 
 | Hook | Output |
 | --- | --- |

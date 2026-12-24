@@ -8,9 +8,9 @@ mod http_client;
 mod import_config;
 mod models;
 mod platform;
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 mod plugin_bridge;
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 mod plugins;
 mod realtime_reporter;
 mod reporter_config;
@@ -95,22 +95,20 @@ pub fn run() {
         .plugin(tauri_plugin_waken_android_activity::init())
         .plugin(tauri_plugin_device_info::init());
 
+    // Registered before the WebView exists: registering in `setup` holds the plugin
+    // lock while waiting for the main thread, which may need that lock to load the page.
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .plugin(tauri_plugin_barcode_scanner::init())
+        .plugin(tauri_plugin_notification::init());
+
     #[cfg(not(target_os = "android"))]
     let builder = builder.manage(ReporterRuntime::new());
 
     let builder = builder
         .setup(|app| {
-            #[cfg(desktop)]
-            plugins::init(app.handle())?;
-            #[cfg(target_os = "android")]
-            {
-                app.handle()
-                    .plugin(tauri_plugin_barcode_scanner::init())
-                    .map_err(|error| -> Box<dyn std::error::Error> { error.into() })?;
-                app.handle()
-                    .plugin(tauri_plugin_notification::init())
-                    .map_err(|error| -> Box<dyn std::error::Error> { error.into() })?;
-            }
+            #[cfg(not(target_os = "ios"))]
+            plugins::init_for_app(app.handle())?;
 
             #[cfg(desktop)]
             {
@@ -185,7 +183,7 @@ pub fn run() {
             }
         });
 
-    #[cfg(desktop)]
+    #[cfg(not(target_os = "ios"))]
     let builder = builder.register_uri_scheme_protocol("waken-plugin", |_context, request| {
         plugins::serve_ui(request)
     });
@@ -258,6 +256,22 @@ pub fn run() {
         commands::request_android_usage_access,
         commands::request_android_notification_access,
         commands::open_android_battery_settings,
+        #[cfg(not(target_os = "ios"))]
+        commands::list_plugins,
+        #[cfg(not(target_os = "ios"))]
+        commands::install_plugin,
+        #[cfg(not(target_os = "ios"))]
+        commands::inspect_plugin,
+        #[cfg(not(target_os = "ios"))]
+        commands::download_plugin,
+        #[cfg(not(target_os = "ios"))]
+        commands::uninstall_plugin,
+        #[cfg(not(target_os = "ios"))]
+        commands::set_plugin_enabled,
+        #[cfg(not(target_os = "ios"))]
+        commands::set_plugin_settings,
+        #[cfg(not(target_os = "ios"))]
+        commands::plugin_bridge_call,
         commands::open_android_reporter_notification_settings,
         commands::discover_existing_reporter_config
     ]);

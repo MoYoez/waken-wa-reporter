@@ -77,7 +77,7 @@ When the site does not auto-accept new devices and the current device has not be
 
 ## Plugins
 
-On desktop, turn on **Plugins** in the **Extensions** sidebar tab to install WASM plugins that extend reporting, intercept actions, and customize the interface. See [`docs/plugins.en.md`](./plugins.en.md).
+On desktop and Android, turn on **Plugins** in **Extensions** to install WASM plugins that extend reporting, intercept actions, and customize the interface. See [`docs/plugins.en.md`](./plugins.en.md).
 
 AI agent status and Discord status are maintained as official plugins in [Waken-Wa/plugin-market](https://github.com/Waken-Wa/plugin-market). Download them from its [Releases](https://github.com/Waken-Wa/plugin-market/releases). Their settings from older versions are not migrated; enter them again in the plugin settings.
 

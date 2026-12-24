@@ -5,7 +5,7 @@
 
 # 插件
 
-桌面端（Windows / macOS / Linux）支持 WASM 插件，运行时基于 [Extism](https://extism.org)。插件在沙箱里运行，只能使用 `plugin.yaml` 中声明、并经过你确认的权限。插件目录里的文件有变化时会自动重新加载（热重载），不需要重启客户端。
+桌面端（Windows / macOS / Linux）和 Android 支持 WASM 插件，运行时基于 [Extism](https://extism.org)。插件在沙箱里运行，只能使用 `plugin.yaml` 中声明、并经过你确认的权限。插件目录里的文件有变化时会自动重新加载（热重载），不需要重启客户端。
 
 ## 能力清单
 
@@ -51,6 +51,8 @@
 | 本地文件 | 点安装行的文件按钮或拖放区，可一次选择一个或多个 `.zip` / `.wasm` |
 | URL | 填写插件地址，点下载按钮 |
 | 插件目录 | 点「打开插件目录」，把插件文件夹直接放进去 |
+
+Android 上只有「本地文件」和「URL」两种方式。
 
 前三种方式会先弹出权限确认框，确认后才安装并启用（多文件时按队列逐一审核，可跳过或取消全部）。直接放进目录的插件默认不运行，需要在列表里打开开关并确认权限。
 
@@ -116,6 +118,7 @@ name:
   zh-CN: 上报 Webhook
   en-US: Report webhook
 version: 1.0.0
+platforms: [windows, macos, linux, android]
 description:
   zh-CN: 把每次成功的上报转发到 Webhook。
   en-US: Forwards every accepted report to a webhook.
@@ -138,6 +141,7 @@ settings:
 | `id` | 是 | 插件标识，也是文件夹名；只能用字母、数字、`-`、`_` |
 | `name` | 是 | 显示名称：字符串，或按语言写（`zh-CN`、`en-US`） |
 | `version` | 是 | 版本号 |
+| `platforms` | 支持 Android 时必填 | 插件支持的平台：`windows`、`macos`、`linux`、`android`。见下方「平台声明」 |
 | `force_rewrite` | 否 | 写 `true` 后，已启用插件的 `provide` 和 `transform` 仍会运行，即使插件总开关、前台应用上报或窗口标题上报开关关闭。它只强制原生状态改写，不强制 `metadata`、动作 hook 或插件界面。 |
 | `site` | 否 | 网站卡片默认样式。`site.card_css` 会在站点声明 `pluginDisplay.css` 时随插件卡片上报，云端首次发现后保存为共享样式。 |
 | `description` | 否 | 说明，显示在插件名旁的 `?` 里；可按语言写 |
@@ -152,6 +156,21 @@ settings:
 | `config` | 否 | 固定的字符串键值，插件用 Extism 的 config 接口读取 |
 
 出现未知字段时插件加载失败，错误显示在插件列表里。
+
+#### 平台声明
+
+客户端在安装、加载和启用插件时检查 `platforms`。当前平台不在列表里时，插件不会安装或运行，并显示错误。
+
+- 不写 `platforms` 等于 `[windows, macos, linux]`，已有的桌面插件不用改。
+- 要在 Android 上运行，必须写明 `android`。单个 `.wasm` 没有清单，不能声明平台，所以只能在桌面端安装。
+- v1.0.2 及更早的客户端不认识这个字段，会拒绝加载写了 `platforms` 的插件。
+
+#### Android 上的差异
+
+- `process_name` 是包名，例如 `com.tencent.mm`；`process_title` 是窗口标题，读不到时是应用名。
+- 插件会在两个进程里各加载一份：后台进程运行采样 hook 和 `report_activity`；界面进程运行 `submit_activity`、`publish_inspiration` 和 `on_message`。两份的全局变量互不相通。
+- 在后台进程里调用 `waken_emit` 会返回 `error`，因为那里没有界面。
+- 没有用户主目录，`~` 开头的 `allowed_paths` 不会挂载；也没有 Discord 这类桌面程序的本机 IPC 通道。
 
 #### settings
 
@@ -192,6 +211,7 @@ settings:
 - 多个插件按 `id` 字母顺序依次执行。
 - 每次调用最长 **2 秒**，内存上限 **16 MiB**。读大文件要分批：把进度存在插件内存里，下次调用接着读（参考 AI Agent 状态插件）。
 - 插件实例在加载期间一直存在，全局变量在多次调用之间保留；重新加载（热重载、改设置、重新启用）后从头开始。
+- 前台应用或窗口标题的上报开关关闭时，只有声明 `force_rewrite: true` 的插件能看到真实值，其他插件看到空字符串。插件没有改写的字段不会上报。
 - `force_rewrite: true` 只让 `provide` 和 `transform` 独立于上报开关运行。它不会打开插件的其他 hook，也不会让未启用或未批准的插件运行。
 - 调用失败（超时、崩溃、输出不是 JSON）时，错误显示在插件列表里，并停止这一次处理：
   - 采样 hook 失败：本次采样不上报
@@ -233,7 +253,7 @@ settings:
 }
 ```
 
-`server` 是站点在 `/api/activity/verify` 里声明的能力，后台同步开始时读取一次；旧版站点不声明，这时为 `null`。插件可以据此决定发哪些字段，见下方「在网站上显示」。
+`server` 是站点在 `/api/activity/verify` 里声明的能力，后台同步开始时读取一次；没读到时（没网、设备待审核）为 `null`，下一次上报成功后再读。旧版站点不声明，始终为 `null`。插件可以据此决定发哪些字段，见下方「在网站上显示」。
 
 | Hook | 输出 |
 | --- | --- |

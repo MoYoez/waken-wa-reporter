@@ -47,11 +47,11 @@ pub fn is_autostart_enabled(app: AppHandle) -> Result<ApiResult<bool>, String> {
     runtime::is_autostart_enabled(app)
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 type PluginListResult = Result<ApiResult<Vec<crate::plugins::PluginInfo>>, String>;
 
 /// Runs a plugin action off the main thread and returns the refreshed list.
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 async fn plugin_action(
     action: impl FnOnce() -> Result<(), String> + Send + 'static,
 ) -> PluginListResult {
@@ -61,7 +61,7 @@ async fn plugin_action(
     Ok(plugin_api(result.map(|()| crate::plugins::list())))
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 fn plugin_api<T>(result: Result<T, String>) -> ApiResult<T> {
     match result {
         Ok(value) => ApiResult::success(200, value),
@@ -78,7 +78,7 @@ fn plugin_api<T>(result: Result<T, String>) -> ApiResult<T> {
 /// Runs a user action through the plugin action hooks: `before_action` may
 /// rewrite or cancel it, `action_middle` may handle it instead of `handler`,
 /// and `after_action` sees the outcome.
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 async fn with_action_hooks<T, F, Fut>(
     action: crate::plugins::Action,
     payload: T,
@@ -197,19 +197,19 @@ pub async fn install_app_update(
     Ok(updater_api(crate::updater::install(&app, channel).await))
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub fn list_plugins() -> PluginListResult {
     Ok(ApiResult::success(200, crate::plugins::list()))
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn install_plugin(file_name: String, bytes: Vec<u8>) -> PluginListResult {
     plugin_action(move || crate::plugins::install(&file_name, &bytes)).await
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn set_plugin_settings(
     id: String,
@@ -219,7 +219,7 @@ pub async fn set_plugin_settings(
 }
 
 /// IPC Bridge: a request from a plugin's UI script to its `on_message`.
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn plugin_bridge_call(id: String, message: Value) -> Result<ApiResult<Value>, String> {
     let result =
@@ -230,7 +230,7 @@ pub async fn plugin_bridge_call(id: String, message: Value) -> Result<ApiResult<
 }
 
 /// Reads a package's manifest and permissions without installing it.
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn inspect_plugin(
     file_name: String,
@@ -244,7 +244,7 @@ pub async fn inspect_plugin(
 }
 
 /// Downloads a package so the UI can inspect and then install the same bytes.
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn download_plugin(url: String) -> Result<ApiResult<Vec<u8>>, String> {
     let result = tauri::async_runtime::spawn_blocking(move || crate::plugins::download(&url))
@@ -265,13 +265,13 @@ pub async fn read_dropped_plugin_file(
     Ok(plugin_api(result))
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn uninstall_plugin(id: String) -> PluginListResult {
     plugin_action(move || crate::plugins::uninstall(&id)).await
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 #[tauri::command]
 pub async fn set_plugin_enabled(id: String, enabled: bool) -> PluginListResult {
     plugin_action(move || crate::plugins::set_enabled(&id, enabled)).await
@@ -300,7 +300,7 @@ pub async fn submit_activity_report(
     config: ClientConfig,
     payload: ActivityPayload,
 ) -> Result<ApiResult<Value>, String> {
-    #[cfg(desktop)]
+    #[cfg(not(target_os = "ios"))]
     if config.plugins_enabled {
         return with_action_hooks(
             crate::plugins::Action::SubmitActivity,
@@ -353,7 +353,7 @@ pub async fn create_inspiration_entry(
     config: ClientConfig,
     input: InspirationEntryCreateInput,
 ) -> Result<ApiResult<Value>, String> {
-    #[cfg(desktop)]
+    #[cfg(not(target_os = "ios"))]
     if config.plugins_enabled {
         return with_action_hooks(
             crate::plugins::Action::PublishInspiration,

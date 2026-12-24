@@ -82,7 +82,7 @@ On desktop, closing the window keeps the app in the tray, and it can launch at l
 | --- | --- |
 | Windows / macOS | All features |
 | Linux | All features; Wayland supports GNOME / KDE, media capture needs `playerctl` |
-| Android | Background sync, persistent notification, manual reports, and inspirations, with phone and tablet layouts |
+| Android | Background sync, persistent notification, manual reports, inspirations, and plugins that declare Android, with phone and tablet layouts |
 | iOS | Not fully supported yet |
 
 > On Android, the client reports screen lock and interaction state (`metadata.screen_locked` / `metadata.screen_interactive`) and stops reporting stale apps and window titles while locked. Update the server to a version that accepts these fields before upgrading.

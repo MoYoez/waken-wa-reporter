@@ -36,6 +36,8 @@ export interface ClientCapabilities {
   tray: boolean;
   platformSelfTest: boolean;
   plugins: boolean;
+  /** The user can open the plugin folder and drop packages onto the window. */
+  pluginFolder: boolean;
   autostart: boolean;
   qrImport: boolean;
   persistentNotification: boolean;
@@ -250,6 +252,8 @@ export interface RealtimeReporterSnapshot {
   lastError?: string | null;
   lastPendingApprovalMessage?: string | null;
   lastPendingApprovalUrl?: string | null;
+  /** Android: errors of plugins running in the background process, by plugin id. */
+  pluginErrors?: Record<string, string>;
 }
 
 export interface AndroidPermissionStatus {

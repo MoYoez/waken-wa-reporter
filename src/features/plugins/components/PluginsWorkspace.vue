@@ -41,6 +41,10 @@ import type { ApiResult, PluginInfo, PluginPermission } from "@/types";
 
 const props = defineProps<{
   enabled: boolean;
+  /** Desktop: the plugin folder can be opened, and packages can be dropped here. */
+  folderAccess: boolean;
+  /** Errors reported by the background process, by plugin id. */
+  backgroundErrors: Record<string, string>;
   activePluginId: string | null;
 }>();
 
@@ -472,6 +476,7 @@ onBeforeUnmount(() => {
           />
         </div>
         <Button
+          v-if="folderAccess"
           v-tooltip.top="t('settings.plugins.openDir')"
           :aria-label="t('settings.plugins.openDir')"
           severity="secondary"
@@ -528,6 +533,10 @@ onBeforeUnmount(() => {
                     {{ t("settings.plugins.permissionsChanged") }}
                   </small>
                   <small v-if="plugin.error" class="field-help-error">{{ plugin.error }}</small>
+                  <small
+                    v-if="backgroundErrors[plugin.id] && backgroundErrors[plugin.id] !== plugin.error"
+                    class="field-help-error"
+                  >{{ backgroundErrors[plugin.id] }}</small>
                   <small v-if="registry.errors[plugin.id]" class="field-help-error">{{ registry.errors[plugin.id] }}</small>
                 </div>
               </div>
@@ -562,7 +571,7 @@ onBeforeUnmount(() => {
           </article>
         </div>
         <div v-else class="surface-group">
-          <p class="muted-copy">{{ t("settings.plugins.emptyList") }}</p>
+          <p class="muted-copy">{{ t(folderAccess ? "settings.plugins.emptyList" : "settings.plugins.emptyListNoDrop") }}</p>
         </div>
       </section>
 
@@ -602,6 +611,7 @@ onBeforeUnmount(() => {
                 <template #icon><FileUp :size="15" /></template>
               </Button>
               <Button
+                v-if="folderAccess"
                 v-tooltip.top="t('settings.plugins.openDir')"
                 :aria-label="t('settings.plugins.openDir')"
                 severity="secondary"
@@ -615,6 +625,7 @@ onBeforeUnmount(() => {
           </div>
 
           <button
+            v-if="folderAccess"
             type="button"
             class="plugin-dropzone"
             :class="{ 'plugin-dropzone--active': dragging }"

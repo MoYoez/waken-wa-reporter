@@ -130,8 +130,10 @@ pub struct ClientCapabilities {
     pub netease_native_smtc: bool,
     pub tray: bool,
     pub platform_self_test: bool,
-    /// WASM plugins (desktop only).
+    /// WASM plugins (everywhere except iOS).
     pub plugins: bool,
+    /// The user can open the plugin folder and drop packages onto the window.
+    pub plugin_folder: bool,
     pub autostart: bool,
     pub qr_import: bool,
     pub persistent_notification: bool,
@@ -148,6 +150,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         tray: true,
         platform_self_test: true,
         plugins: true,
+        plugin_folder: true,
         autostart: !cfg!(debug_assertions),
         qr_import: false,
         persistent_notification: false,
@@ -163,7 +166,8 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         netease_native_smtc: false,
         tray: false,
         platform_self_test: true,
-        plugins: false,
+        plugins: true,
+        plugin_folder: false,
         autostart: false,
         qr_import: true,
         persistent_notification: true,
@@ -180,6 +184,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         tray: false,
         platform_self_test: false,
         plugins: false,
+        plugin_folder: false,
         autostart: false,
         qr_import: false,
         persistent_notification: false,
@@ -196,6 +201,7 @@ pub fn default_client_capabilities() -> ClientCapabilities {
         tray: false,
         platform_self_test: false,
         plugins: false,
+        plugin_folder: false,
         autostart: false,
         qr_import: false,
         persistent_notification: false,
@@ -556,6 +562,10 @@ pub struct RealtimeReporterSnapshot {
     pub last_pending_approval_message: Option<String>,
     #[serde(default)]
     pub last_pending_approval_url: Option<String>,
+    /// Android only: errors of the plugin host in the background process. On the
+    /// desktop the plugin list already has them.
+    #[serde(default)]
+    pub plugin_errors: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

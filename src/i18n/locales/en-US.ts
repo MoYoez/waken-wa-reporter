@@ -280,6 +280,7 @@ const enUS = {
       backToList: "Back to extensions",
       installed: "Installed plugins",
       emptyList: "No plugins installed yet. Import below via URL, file picker, or drag and drop.",
+      emptyListNoDrop: "No plugins installed yet. Import below via URL or file picker.",
       disabledHint: "Enable plugins to install and manage WASM extensions.",
       livePanel: "Extension panel",
       forceRewrite: "Force rewrite",

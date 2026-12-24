@@ -172,6 +172,8 @@ function handleUpdatePluginsEnabled(value: boolean) {
         <PluginsWorkspace
           v-else-if="activeSection === 'extensions'"
           :enabled="config.pluginsEnabled"
+          :folder-access="capabilities.pluginFolder"
+          :background-errors="reporterSnapshot.pluginErrors ?? {}"
           :active-plugin-id="activePluginId"
           @update-enabled="handleUpdatePluginsEnabled"
           @select-plugin="selectPlugin"

@@ -323,7 +323,17 @@ fn snapshot_from_inner(inner: &ReporterInner) -> RealtimeReporterSnapshot {
         last_error: inner.last_error.clone(),
         last_pending_approval_message: inner.last_pending_approval_message.clone(),
         last_pending_approval_url: inner.last_pending_approval_url.clone(),
+        plugin_errors: Default::default(),
     }
+}
+
+/// Reads the server's capabilities for the plugins. Returns whether it answered.
+#[cfg(not(target_os = "ios"))]
+fn load_server_capabilities(client: &reqwest::blocking::Client, config: &ClientConfig) -> bool {
+    let capabilities = fetch_server_capabilities(client, config);
+    let answered = capabilities.is_ok();
+    crate::plugins::set_server_capabilities(capabilities.ok().flatten());
+    answered
 }
 
 fn run_reporter_loop(
@@ -354,10 +364,9 @@ fn run_reporter_loop(
         }
     };
 
-    #[cfg(desktop)]
-    if config.plugins_enabled || crate::plugins::has_force_rewrite() {
-        crate::plugins::set_server_capabilities(fetch_server_capabilities(&client, &config));
-    }
+    #[cfg(not(target_os = "ios"))]
+    let mut capabilities_pending = (config.plugins_enabled || crate::plugins::has_force_rewrite())
+        && !load_server_capabilities(&client, &config);
 
     let metadata = match parse_reporter_metadata(&config.reporter_metadata_json, locale) {
         Ok(value) => value,
@@ -427,9 +436,9 @@ fn run_reporter_loop(
         let mut iteration_had_error = false;
         let mut iteration_permission_denied = false;
 
-        #[cfg(desktop)]
+        #[cfg(not(target_os = "ios"))]
         let force_rewrite = crate::plugins::has_force_rewrite();
-        #[cfg(not(desktop))]
+        #[cfg(target_os = "ios")]
         let force_rewrite = false;
         let collect_foreground = cfg!(target_os = "android")
             || config.report_foreground_app
@@ -513,13 +522,22 @@ fn run_reporter_loop(
                     MediaInfo::default()
                 };
 
-                // Only desktop plugins rewrite the sample.
-                #[cfg_attr(not(desktop), allow(unused_mut))]
-                let mut effective_snapshot = snapshot;
-                #[cfg(desktop)]
+                // A `force_rewrite` plugin has the real values captured even when their
+                // switches are off. They are reported only if a plugin rewrites them.
+                let mut effective_snapshot = snapshot.clone();
+                if !config.report_foreground_app {
+                    effective_snapshot.process_name.clear();
+                }
+                if !config.report_window_title {
+                    effective_snapshot.process_title.clear();
+                }
+                #[cfg(not(target_os = "ios"))]
                 let (plugin_skip, plugin_metadata) = if config.plugins_enabled || force_rewrite {
-                    let outcome =
-                        crate::plugins::process(&mut effective_snapshot, !config.plugins_enabled);
+                    let outcome = crate::plugins::process(
+                        snapshot,
+                        &mut effective_snapshot,
+                        !config.plugins_enabled,
+                    );
                     if outcome.errors.is_empty() {
                         last_plugin_error = None;
                     } else {
@@ -545,7 +563,7 @@ fn run_reporter_loop(
                     last_plugin_error = None;
                     (false, serde_json::Map::new())
                 };
-                #[cfg(not(desktop))]
+                #[cfg(target_os = "ios")]
                 let (plugin_skip, plugin_metadata) = {
                     let _ = &mut last_plugin_error;
                     (false, serde_json::Map::new())
@@ -651,6 +669,11 @@ fn run_reporter_loop(
                             );
                             last_signature = Some(signature);
                             last_report_at = Some(SystemTime::now());
+                            // The server is reachable now, and the device is approved.
+                            #[cfg(not(target_os = "ios"))]
+                            if capabilities_pending {
+                                capabilities_pending = !load_server_capabilities(&client, &config);
+                            }
                         }
                         // A plugin cancelled this report; nothing was sent.
                         Ok(PostActivityResult::Cancelled) => {}
@@ -946,14 +969,14 @@ fn send_report(
     payload: ActivityPayload,
     locale: BackendLocale,
 ) -> Result<PostActivityResult, String> {
-    #[cfg(desktop)]
+    #[cfg(not(target_os = "ios"))]
     if config.plugins_enabled {
         return send_report_with_plugins(client, config, payload, locale);
     }
     post_activity_blocking(client, config, &payload, locale)
 }
 
-#[cfg(desktop)]
+#[cfg(not(target_os = "ios"))]
 fn send_report_with_plugins(
     client: &reqwest::blocking::Client,
     config: &ClientConfig,

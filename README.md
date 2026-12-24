@@ -82,7 +82,7 @@
 | --- | --- |
 | Windows / macOS | 支持全部功能 |
 | Linux | 支持全部功能；Wayland 已适配 GNOME / KDE，媒体采集依赖 `playerctl` |
-| Android | 支持后台同步、常驻通知、手动上报和灵感发布，手机与平板自适应 |
+| Android | 支持后台同步、常驻通知、手动上报、灵感发布和声明了 Android 的插件，手机与平板自适应 |
 | iOS | 暂未完整适配 |
 
 > Android 端会上报锁屏与交互状态（`metadata.screen_locked` / `metadata.screen_interactive`），锁屏时不再上报旧的应用和窗口标题。升级前请先更新到支持这两个字段的服务端。

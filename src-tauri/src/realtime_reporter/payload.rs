@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use reqwest::blocking::Client;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use reqwest::StatusCode;
 use serde_json::{json, Map, Value};
 
 use crate::{
@@ -19,7 +20,7 @@ use super::messages::{
 
 pub(super) enum PostActivityResult {
     /// A plugin's `before_action` cancelled the report before it was sent.
-    #[cfg_attr(not(desktop), allow(dead_code))]
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
     Cancelled,
     Success {
         media_cover_url: Option<String>,
@@ -215,9 +216,14 @@ fn normalize_media_source(value: &str) -> String {
 }
 
 /// What the server supports, from `data.capabilities` of /api/activity/verify. Older servers
-/// do not send it; plugins then get `server: null`. Only desktop builds run plugins.
-#[cfg_attr(not(desktop), allow(dead_code))]
-pub(super) fn fetch_server_capabilities(client: &Client, config: &ClientConfig) -> Option<Value> {
+/// do not send it; plugins then get `server: null`. An error means the server did not answer the
+/// question: it was unreachable, failed, or the device is not approved yet (202).
+/// iOS builds do not run plugins.
+#[cfg_attr(target_os = "ios", allow(dead_code))]
+pub(super) fn fetch_server_capabilities(
+    client: &Client,
+    config: &ClientConfig,
+) -> Result<Option<Value>, String> {
     let url = format!(
         "{}/api/activity/verify",
         config.base_url.trim_end_matches('/')
@@ -232,9 +238,16 @@ pub(super) fn fetch_server_capabilities(client: &Client, config: &ClientConfig) 
         .header(AUTHORIZATION, format!("Bearer {}", config.api_token.trim()))
         .json(&body)
         .send()
-        .ok()?;
-    let payload: Value = response.json().ok()?;
-    payload.get("data")?.get("capabilities").cloned()
+        .map_err(|error| error.to_string())?;
+    match response.status() {
+        StatusCode::OK => {
+            let payload: Value = response.json().map_err(|error| error.to_string())?;
+            Ok(payload.pointer("/data/capabilities").cloned())
+        }
+        // Servers without this endpoint.
+        StatusCode::NOT_FOUND => Ok(None),
+        status => Err(status.to_string()),
+    }
 }
 
 pub(super) fn post_activity_blocking(

@@ -18,7 +18,8 @@ use std::time::Duration;
 use base64::Engine;
 use extism::{CurrentPlugin, Function, UserData, Val, PTR};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+
+use crate::plugins::EventSink;
 
 /// Tauri event that carries `{"plugin", "message"}` to UI scripts.
 pub const BRIDGE_EVENT: &str = "plugin-bridge";
@@ -30,18 +31,18 @@ const READ_BUFFER: usize = 64 * 1024;
 pub struct BridgeState {
     plugin_id: String,
     endpoints: Vec<String>,
-    app: AppHandle,
+    events: EventSink,
     connections: HashMap<u64, Connection>,
     next_handle: u64,
 }
 
 type Operation = fn(&mut BridgeState, &Value) -> Result<Value, String>;
 
-pub fn functions(plugin_id: &str, endpoints: &[String], app: &AppHandle) -> Vec<Function> {
+pub fn functions(plugin_id: &str, endpoints: &[String], events: &EventSink) -> Vec<Function> {
     let state = UserData::new(BridgeState {
         plugin_id: plugin_id.to_string(),
         endpoints: endpoints.to_vec(),
-        app: app.clone(),
+        events: events.clone(),
         connections: HashMap::new(),
         next_handle: 0,
     });
@@ -103,13 +104,10 @@ fn handle_of(request: &Value) -> Result<u64, String> {
 }
 
 fn emit(state: &mut BridgeState, request: &Value) -> Result<Value, String> {
-    state
-        .app
-        .emit(
-            BRIDGE_EVENT,
-            json!({ "plugin": state.plugin_id, "message": request }),
-        )
-        .map_err(|error| error.to_string())?;
+    (state.events)(
+        BRIDGE_EVENT,
+        json!({ "plugin": state.plugin_id, "message": request }),
+    )?;
     Ok(Value::Null)
 }
 

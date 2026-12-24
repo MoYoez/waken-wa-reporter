@@ -79,7 +79,7 @@ Android 14 及以上使用 `specialUse` 前台服务持续监测用户开启的�
 
 ## 插件
 
-桌面端在左侧「插件」标签页开启「插件」后，可以安装 WASM 插件扩展上报、拦截行为和定制界面，详见 [`docs/plugins.md`](./plugins.md)。
+桌面端和 Android 在「扩展」页开启「插件」后，可以安装 WASM 插件扩展上报、拦截行为和定制界面，详见 [`docs/plugins.md`](./plugins.md)。
 
 AI Agent 状态和 Discord 状态已作为官方插件维护在 [Waken-Wa/plugin-market](https://github.com/Waken-Wa/plugin-market)，可从其 [Releases](https://github.com/Waken-Wa/plugin-market/releases) 下载安装。旧版本里这两项的设置不会迁移，需要在插件设置里重新填写。
 

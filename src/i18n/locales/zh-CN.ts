@@ -280,6 +280,7 @@ const zhCN = {
       backToList: "返回扩展",
       installed: "已安装插件",
       emptyList: "暂未安装插件，可从下方通过链接、选择文件或直接拖入导入。",
+      emptyListNoDrop: "暂未安装插件，可从下方通过链接或选择文件导入。",
       disabledHint: "开启后即可安装和管理 WASM 扩展插件。",
       livePanel: "扩展面板",
       forceRewrite: "强制改写",

@@ -13,24 +13,32 @@
 //! - action hooks run around each action: `before_action`, `action_middle`, `after_action`
 //! - `on_message` answers requests from the plugin's UI script (IPC Bridge)
 //!
+//! A manifest declares the `platforms` it supports; the host refuses to install or
+//! load it anywhere else. On Android two processes each run a host over the same
+//! folder: the client UI, and the background reporter that samples.
+//!
 //! `docs/plugins.md` documents every payload.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
+#[cfg(desktop)]
+use std::collections::HashSet;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
-use extism::{Manifest, Plugin, Wasm};
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use extism::{Function, Manifest, Plugin, PluginBuilder, Wasm};
+use notify::{EventKindMask, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::backend_locale::{load_locale, BackendLocale};
 use crate::platform::ForegroundSnapshot;
 use crate::plugin_bridge;
+use crate::state_store::atomic_write;
 
 const MANIFEST_FILE: &str = "plugin.yaml";
 const WASM_FILE: &str = "plugin.wasm";
@@ -39,6 +47,9 @@ const APPROVAL_FILE: &str = "approval.json";
 /// Values the user entered in the plugin's settings form.
 const SETTINGS_FILE: &str = "settings.json";
 const STAGING_PREFIX: &str = ".staging-";
+/// Tells Wasmtime where to keep compiled plugins; written when the host starts.
+const CACHE_CONFIG_FILE: &str = "plugin-cache.toml";
+const CACHE_DIR: &str = "plugins";
 const CHANGED_EVENT: &str = "plugins-changed";
 /// Config key the host adds so plugins can localize their output.
 const LOCALE_CONFIG_KEY: &str = "waken.locale";
@@ -52,8 +63,10 @@ const MEMORY_MAX_PAGES: u32 = 256;
 const DEFAULT_PROVIDE_INTERVAL_MS: u64 = 10_000;
 const RELOAD_DEBOUNCE: Duration = Duration::from_millis(300);
 const SITE_CARD_CSS_MAX_LENGTH: usize = 8_000;
+#[cfg(desktop)]
 const MAX_DROPPED_PLUGIN_BYTES: u64 = 64 * 1024 * 1024;
 
+#[cfg(desktop)]
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DroppedPluginFile {
@@ -61,12 +74,15 @@ pub struct DroppedPluginFile {
     pub bytes: Vec<u8>,
 }
 
+#[cfg(desktop)]
 static DROPPED_PLUGIN_FILES: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 
+#[cfg(desktop)]
 fn dropped_files() -> &'static Mutex<HashSet<PathBuf>> {
     DROPPED_PLUGIN_FILES.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
+#[cfg(desktop)]
 fn is_supported_plugin_path(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
@@ -75,6 +91,7 @@ fn is_supported_plugin_path(path: &Path) -> bool {
 
 /// Records file paths from a native OS drag-and-drop onto the main window so the
 /// frontend can read only user-dropped `.zip` / `.wasm` plugin packages.
+#[cfg(desktop)]
 pub fn register_dropped_paths(paths: &[PathBuf]) {
     let mut allowed = dropped_files()
         .lock()
@@ -88,6 +105,7 @@ pub fn register_dropped_paths(paths: &[PathBuf]) {
 }
 
 /// Reads and consumes a `.zip` or `.wasm` plugin file previously dropped onto the window.
+#[cfg(desktop)]
 pub fn read_dropped_file(raw_path: &str) -> Result<DroppedPluginFile, String> {
     let path = PathBuf::from(raw_path);
     let was_dropped = {
@@ -179,6 +197,41 @@ impl Action {
     }
 }
 
+/// Systems a plugin can declare in `platforms`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Platform {
+    Windows,
+    Macos,
+    Linux,
+    Android,
+}
+
+impl Platform {
+    #[cfg(target_os = "windows")]
+    const CURRENT: Self = Self::Windows;
+    #[cfg(target_os = "macos")]
+    const CURRENT: Self = Self::Macos;
+    #[cfg(target_os = "linux")]
+    const CURRENT: Self = Self::Linux;
+    #[cfg(target_os = "android")]
+    const CURRENT: Self = Self::Android;
+
+    /// Plugins written before `platforms` existed only ever ran on the desktop.
+    fn desktop() -> Vec<Self> {
+        vec![Self::Windows, Self::Macos, Self::Linux]
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Windows => "Windows",
+            Self::Macos => "macOS",
+            Self::Linux => "Linux",
+            Self::Android => "Android",
+        }
+    }
+}
+
 /// A plain string, or one text per locale (`zh-CN: …`, `en-US: …`).
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(untagged)]
@@ -193,6 +246,9 @@ pub struct PluginManifest {
     pub id: String,
     pub name: Text,
     pub version: String,
+    /// Where the plugin runs. Android has to be declared.
+    #[serde(default = "Platform::desktop")]
+    pub platforms: Vec<Platform>,
     /// Runs `provide` and `transform` even when the global plugin switch or
     /// foreground/title reporting switches are off.
     #[serde(default)]
@@ -435,9 +491,25 @@ struct LoadedPlugin {
     provide_cache: Mutex<Option<(Instant, Option<Value>)>>,
 }
 
+/// Sends an event to the client UI.
+pub type EventSink = Arc<dyn Fn(&str, Value) -> Result<(), String> + Send + Sync>;
+
+/// What the process that runs the host provides.
+pub struct HostEnvironment {
+    /// Holds the `plugins` folder.
+    pub data_dir: PathBuf,
+    /// Holds compiled plugins; the system may empty it.
+    pub cache_dir: PathBuf,
+    /// Read on every reload.
+    pub locale: Box<dyn Fn() -> BackendLocale + Send + Sync>,
+    pub events: EventSink,
+}
+
 pub struct PluginHost {
     dir: PathBuf,
-    app: AppHandle,
+    cache_config: PathBuf,
+    locale: Box<dyn Fn() -> BackendLocale + Send + Sync>,
+    events: EventSink,
     plugins: RwLock<Vec<Arc<LoadedPlugin>>>,
     /// Load and call errors, keyed by plugin id (or folder name).
     errors: RwLock<BTreeMap<String, String>>,
@@ -448,24 +520,52 @@ static HOST: OnceLock<Arc<PluginHost>> = OnceLock::new();
 /// The connected server's capabilities, passed to sampling hooks as `server`.
 static SERVER_CAPABILITIES: RwLock<Option<Value>> = RwLock::new(None);
 
-/// Set when the reporter connects; `None` for servers that do not declare capabilities.
+/// Set when the reporter connects; `None` until the server has answered, and for
+/// servers that do not declare capabilities.
 pub fn set_server_capabilities(capabilities: Option<Value>) {
     *SERVER_CAPABILITIES
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = capabilities;
 }
 
-/// Creates the plugin directory, loads plugins, and starts the hot-reload watcher.
-pub fn init(app: &AppHandle) -> Result<(), String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?
-        .join("plugins");
+/// Starts the host in the process that shows the client UI.
+pub fn init_for_app(app: &AppHandle) -> Result<(), String> {
+    let paths = app.path();
+    let locale_app = app.clone();
+    let events_app = app.clone();
+    init(HostEnvironment {
+        data_dir: paths.app_data_dir().map_err(|error| error.to_string())?,
+        cache_dir: paths.app_cache_dir().map_err(|error| error.to_string())?,
+        locale: Box::new(move || load_locale(&locale_app)),
+        events: Arc::new(move |event, payload| {
+            events_app
+                .emit(event, payload)
+                .map_err(|error| error.to_string())
+        }),
+    })
+}
+
+/// Points Wasmtime at an explicit cache folder. Its default needs a home folder,
+/// which Android app processes do not have.
+fn write_cache_config(environment: &HostEnvironment) -> Result<PathBuf, String> {
+    let directory = environment.cache_dir.join(CACHE_DIR);
+    let path = environment.data_dir.join(CACHE_CONFIG_FILE);
+    // A JSON string is also a valid TOML string, Windows backslashes included.
+    let directory = json!(directory.to_string_lossy());
+    atomic_write(&path, &format!("[cache]\ndirectory = {directory}\n"))?;
+    Ok(path)
+}
+
+/// Creates the plugin directory, prepares the compile cache, loads plugins, and
+/// starts the hot-reload watcher.
+pub fn init(environment: HostEnvironment) -> Result<(), String> {
+    let dir = environment.data_dir.join("plugins");
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     let host = Arc::new(PluginHost {
         dir,
-        app: app.clone(),
+        cache_config: write_cache_config(&environment)?,
+        locale: environment.locale,
+        events: environment.events,
         plugins: RwLock::new(Vec::new()),
         errors: RwLock::new(BTreeMap::new()),
         watcher: Mutex::new(None),
@@ -473,11 +573,16 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     host.reload();
 
     let (sender, receiver) = mpsc::channel::<()>();
-    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        if event.is_ok() {
-            let _ = sender.send(());
-        }
-    })
+    // Only changes count: a reload opens the plugin files, so reacting to access
+    // events would make every reload trigger the next one.
+    let mut watcher = RecommendedWatcher::new(
+        move |event: notify::Result<notify::Event>| {
+            if event.is_ok() {
+                let _ = sender.send(());
+            }
+        },
+        notify::Config::default().with_event_kinds(EventKindMask::CORE),
+    )
     .map_err(|error| error.to_string())?;
     watcher
         .watch(&host.dir, RecursiveMode::Recursive)
@@ -490,7 +595,7 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
             // Copies arrive as bursts of events; reload once they settle.
             while receiver.recv_timeout(RELOAD_DEBOUNCE).is_ok() {}
             reload_host.reload();
-            let _ = reload_host.app.emit(CHANGED_EVENT, ());
+            let _ = (reload_host.events)(CHANGED_EVENT, Value::Null);
         }
     });
 
@@ -524,7 +629,7 @@ impl PluginHost {
                     .file_name()
                     .map(|name| name.to_string_lossy().to_string())
                     .unwrap_or_default();
-                match load_plugin(&path, &self.app) {
+                match self.load_plugin(&path) {
                     Ok(plugin) => {
                         if let Some(existing) = loaded
                             .iter()
@@ -651,76 +756,86 @@ pub fn has_force_rewrite() -> bool {
     })
 }
 
-fn load_plugin(path: &Path, app: &AppHandle) -> Result<LoadedPlugin, String> {
-    let manifest = read_manifest(path)?;
-    let values = read_values(path, &manifest)?;
-    let approval = match std::fs::read_to_string(path.join(APPROVAL_FILE)) {
-        Ok(text) => {
-            Some(serde_json::from_str::<Approval>(&text).map_err(|error| error.to_string())?)
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(error.to_string()),
-    };
-    let approved = approval.as_ref() == Some(&Approval::of(&manifest));
-    let instance = if approved {
-        Some(Mutex::new(instantiate(path, &manifest, &values, app)?))
-    } else {
-        None
-    };
-    Ok(LoadedPlugin {
-        dir: path.to_path_buf(),
-        permissions_changed: approval.is_some() && !approved,
-        manifest,
-        values,
-        instance,
-        provide_cache: Mutex::new(None),
-    })
-}
-
-fn instantiate(
-    path: &Path,
-    manifest: &PluginManifest,
-    values: &Map<String, Value>,
-    app: &AppHandle,
-) -> Result<Plugin, String> {
-    let mut config = manifest.config.clone();
-    for (key, value) in values {
-        config.insert(key.clone(), config_text(value));
-    }
-    let locale = if crate::backend_locale::load_locale(app).is_en() {
-        "en-US"
-    } else {
-        "zh-CN"
-    };
-    config.insert(LOCALE_CONFIG_KEY.to_string(), locale.to_string());
-    config.insert(PID_CONFIG_KEY.to_string(), std::process::id().to_string());
-    let offset_minutes = chrono::Local::now().offset().local_minus_utc() / 60;
-    config.insert(
-        UTC_OFFSET_CONFIG_KEY.to_string(),
-        offset_minutes.to_string(),
-    );
-
-    // Folders that do not exist on this machine are not mounted.
-    let mut mounts = Vec::new();
-    for (host_dir, guest_dir) in &manifest.allowed_paths {
-        if let Some(expanded) = expand_path(host_dir, values).filter(|dir| Path::new(dir).is_dir())
-        {
-            mounts.push((expanded, PathBuf::from(guest_dir)));
-        }
+impl PluginHost {
+    fn load_plugin(&self, path: &Path) -> Result<LoadedPlugin, String> {
+        let manifest = read_manifest(path)?;
+        let values = read_values(path, &manifest)?;
+        let approval = match std::fs::read_to_string(path.join(APPROVAL_FILE)) {
+            Ok(text) => {
+                Some(serde_json::from_str::<Approval>(&text).map_err(|error| error.to_string())?)
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error.to_string()),
+        };
+        let approved = approval.as_ref() == Some(&Approval::of(&manifest));
+        let instance = if approved {
+            Some(Mutex::new(self.instantiate(path, &manifest, &values)?))
+        } else {
+            None
+        };
+        Ok(LoadedPlugin {
+            dir: path.to_path_buf(),
+            permissions_changed: approval.is_some() && !approved,
+            manifest,
+            values,
+            instance,
+            provide_cache: Mutex::new(None),
+        })
     }
 
-    let wasm_manifest = Manifest::new([Wasm::file(path.join(&manifest.entry))])
-        .with_allowed_hosts(manifest.allowed_hosts.clone().into_iter())
-        .with_allowed_paths(mounts.into_iter())
-        .with_config(config.into_iter())
-        .with_timeout(CALL_TIMEOUT)
-        .with_memory_max(MEMORY_MAX_PAGES);
-    Plugin::new(
-        &wasm_manifest,
-        plugin_bridge::functions(&manifest.id, &manifest.ipc, app),
-        true,
-    )
-    .map_err(|error| error.to_string())
+    fn instantiate(
+        &self,
+        path: &Path,
+        manifest: &PluginManifest,
+        values: &Map<String, Value>,
+    ) -> Result<Plugin, String> {
+        let mut config = manifest.config.clone();
+        for (key, value) in values {
+            config.insert(key.clone(), config_text(value));
+        }
+        let locale = if (self.locale)().is_en() {
+            "en-US"
+        } else {
+            "zh-CN"
+        };
+        config.insert(LOCALE_CONFIG_KEY.to_string(), locale.to_string());
+        config.insert(PID_CONFIG_KEY.to_string(), std::process::id().to_string());
+        let offset_minutes = chrono::Local::now().offset().local_minus_utc() / 60;
+        config.insert(
+            UTC_OFFSET_CONFIG_KEY.to_string(),
+            offset_minutes.to_string(),
+        );
+
+        // Folders that do not exist on this machine are not mounted.
+        let mut mounts = Vec::new();
+        for (host_dir, guest_dir) in &manifest.allowed_paths {
+            if let Some(expanded) =
+                expand_path(host_dir, values).filter(|dir| Path::new(dir).is_dir())
+            {
+                mounts.push((expanded, PathBuf::from(guest_dir)));
+            }
+        }
+
+        let wasm_manifest = Manifest::new([Wasm::file(path.join(&manifest.entry))])
+            .with_allowed_hosts(manifest.allowed_hosts.clone().into_iter())
+            .with_allowed_paths(mounts.into_iter())
+            .with_config(config.into_iter())
+            .with_timeout(CALL_TIMEOUT)
+            .with_memory_max(MEMORY_MAX_PAGES);
+        self.compile(
+            wasm_manifest,
+            plugin_bridge::functions(&manifest.id, &manifest.ipc, &self.events),
+        )
+    }
+
+    fn compile(&self, manifest: Manifest, functions: Vec<Function>) -> Result<Plugin, String> {
+        PluginBuilder::new(manifest)
+            .with_wasi(true)
+            .with_functions(functions)
+            .with_cache_config(&self.cache_config)
+            .build()
+            .map_err(|error| format!("{error:#}"))
+    }
 }
 
 fn config_text(value: &Value) -> String {
@@ -802,8 +917,23 @@ fn read_manifest(path: &Path) -> Result<PluginManifest, String> {
 fn parse_manifest(text: &str) -> Result<PluginManifest, String> {
     let manifest: PluginManifest =
         serde_yaml_ng::from_str(text).map_err(|error| error.to_string())?;
-    validate_id(&manifest.id)?;
+    validate_manifest(&manifest)?;
     Ok(manifest)
+}
+
+/// Every manifest passes here, whether it is being installed, loaded, or enabled.
+fn validate_manifest(manifest: &PluginManifest) -> Result<(), String> {
+    validate_id(&manifest.id)?;
+    if manifest.platforms.contains(&Platform::CURRENT) {
+        return Ok(());
+    }
+    let declared: Vec<&str> = manifest.platforms.iter().map(|item| item.name()).collect();
+    Err(format!(
+        "{} does not support {} (platforms: {})",
+        manifest.id,
+        Platform::CURRENT.name(),
+        declared.join(", ")
+    ))
 }
 
 fn validate_id(id: &str) -> Result<(), String> {
@@ -866,6 +996,19 @@ fn activity_input(snapshot: &ForegroundSnapshot) -> Value {
         "screen_locked": snapshot.screen_locked,
         "screen_interactive": snapshot.screen_interactive,
         "server": server,
+    })
+}
+
+/// The sample as `plugin` may see it.
+fn sample_input(
+    plugin: &LoadedPlugin,
+    captured: &ForegroundSnapshot,
+    reported: &ForegroundSnapshot,
+) -> Value {
+    activity_input(if plugin.manifest.force_rewrite {
+        captured
+    } else {
+        reported
     })
 }
 
@@ -936,8 +1079,13 @@ pub struct PluginProcessOutcome {
 /// Sample hooks: `provide`, then `transform`, then `metadata`, over one sample.
 /// Isolates individual plugin failures so a broken or timed-out plugin never
 /// silently stalls native reporting.
+///
+/// `reported` is what will be sent: fields whose reporting switch is off start
+/// empty, and only a rewrite fills them. `captured` has the real values and is
+/// shown to `force_rewrite` plugins alone. Both follow every rewrite.
 pub fn process(
-    snapshot: &mut ForegroundSnapshot,
+    mut captured: ForegroundSnapshot,
+    reported: &mut ForegroundSnapshot,
     force_rewrite_only: bool,
 ) -> PluginProcessOutcome {
     let mut outcome = PluginProcessOutcome::default();
@@ -949,8 +1097,11 @@ pub fn process(
         if force_rewrite_only && !plugin.manifest.force_rewrite {
             continue;
         }
-        match host.provide(plugin, &activity_input(snapshot)) {
-            Ok(Some(status)) => apply_status(snapshot, &status),
+        match host.provide(plugin, &sample_input(plugin, &captured, reported)) {
+            Ok(Some(status)) => {
+                apply_status(&mut captured, &status);
+                apply_status(reported, &status);
+            }
             Ok(None) => {}
             Err(error) => outcome.errors.push(error),
         }
@@ -959,13 +1110,15 @@ pub fn process(
         if force_rewrite_only && !plugin.manifest.force_rewrite {
             continue;
         }
-        match host.call(plugin, Hook::Transform, &activity_input(snapshot)) {
+        let input = sample_input(plugin, &captured, reported);
+        match host.call(plugin, Hook::Transform, &input) {
             Ok(Some(output)) => {
                 if output.get("skip").and_then(Value::as_bool) == Some(true) {
                     outcome.skip = true;
                     return outcome;
                 }
-                apply_status(snapshot, &output);
+                apply_status(&mut captured, &output);
+                apply_status(reported, &output);
             }
             Ok(None) => {}
             Err(error) => outcome.errors.push(error),
@@ -975,7 +1128,8 @@ pub fn process(
         return outcome;
     }
     for plugin in &plugins {
-        match host.call(plugin, Hook::Metadata, &activity_input(snapshot)) {
+        let input = sample_input(plugin, &captured, reported);
+        match host.call(plugin, Hook::Metadata, &input) {
             Ok(Some(Value::Object(mut fields))) => {
                 inject_site_card_css(plugin, &mut fields);
                 outcome.metadata.extend(fields);
@@ -1117,13 +1271,30 @@ pub fn list() -> Vec<PluginInfo> {
     infos
 }
 
+/// Load and call errors of this process's host, keyed by plugin id (or folder name).
+#[cfg(target_os = "android")]
+pub fn errors() -> BTreeMap<String, String> {
+    host()
+        .map(|host| host.errors.read().unwrap().clone())
+        .unwrap_or_default()
+}
+
+#[cfg(target_os = "android")]
+pub fn is_initialized() -> bool {
+    host().is_some()
+}
+
 fn require_host() -> Result<&'static Arc<PluginHost>, String> {
     host().ok_or_else(|| "plugin host is not initialized".to_string())
 }
 
 /// Reads the manifest of a `.zip` package (with `plugin.yaml`) or a bare
 /// `.wasm` module, whose manifest is generated from its exported hooks.
-fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, String> {
+fn package_manifest(
+    host: &PluginHost,
+    file_name: &str,
+    bytes: &[u8],
+) -> Result<PluginManifest, String> {
     if file_name.ends_with(".zip") {
         let mut archive =
             zip::ZipArchive::new(Cursor::new(bytes)).map_err(|error| error.to_string())?;
@@ -1132,7 +1303,7 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
             .map_err(|error| error.to_string())?;
         let manifest: PluginManifest =
             serde_yaml_ng::from_reader(file).map_err(|error| error.to_string())?;
-        validate_id(&manifest.id)?;
+        validate_manifest(&manifest)?;
         Ok(manifest)
     } else if file_name.ends_with(".wasm") {
         let id = Path::new(file_name)
@@ -1140,12 +1311,12 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
             .map(|stem| stem.to_string_lossy().to_string())
             .unwrap_or_default();
         validate_id(&id)?;
-        let probe = Plugin::new(&Manifest::new([Wasm::data(bytes.to_vec())]), [], true)
-            .map_err(|error| error.to_string())?;
-        Ok(PluginManifest {
+        let probe = host.compile(Manifest::new([Wasm::data(bytes.to_vec())]), Vec::new())?;
+        let manifest = PluginManifest {
             id: id.clone(),
             name: Text::Plain(id),
             version: "0.0.0".to_string(),
+            platforms: Platform::desktop(),
             force_rewrite: false,
             site: None,
             description: None,
@@ -1161,7 +1332,9 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
             settings: Vec::new(),
             ui: None,
             ipc: Vec::new(),
-        })
+        };
+        validate_manifest(&manifest)?;
+        Ok(manifest)
     } else {
         Err(format!("unsupported plugin file: {file_name}"))
     }
@@ -1169,7 +1342,7 @@ fn package_manifest(file_name: &str, bytes: &[u8]) -> Result<PluginManifest, Str
 
 /// Describes a package without installing it, so the user can review its permissions.
 pub fn inspect(file_name: &str, bytes: &[u8]) -> Result<PluginInfo, String> {
-    let manifest = package_manifest(file_name, bytes)?;
+    let manifest = package_manifest(require_host()?, file_name, bytes)?;
     let defaults = manifest
         .settings
         .iter()
@@ -1191,7 +1364,7 @@ pub fn download(url: &str) -> Result<Vec<u8>, String> {
 /// Saved settings of a previous version are kept.
 pub fn install(file_name: &str, bytes: &[u8]) -> Result<(), String> {
     let host = require_host()?;
-    let manifest = package_manifest(file_name, bytes)?;
+    let manifest = package_manifest(host, file_name, bytes)?;
     let staging = host
         .dir
         .join(format!("{STAGING_PREFIX}{}", uuid::Uuid::new_v4()));
@@ -1329,6 +1502,7 @@ pub fn serve_ui(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response
     .expect("plugin asset response is valid")
 }
 
+#[cfg(desktop)]
 pub fn open_dir() -> Result<(), String> {
     tauri_plugin_opener::open_path(&require_host()?.dir, None::<&str>)
         .map_err(|error| error.to_string())

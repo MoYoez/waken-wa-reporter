@@ -1951,7 +1951,10 @@ button.log-row:hover {
 }
 
 .mobile-tab-item span {
-  font-size: 0.72rem;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.64rem;
+  text-overflow: ellipsis;
 }
 
 .mobile-tab-item.active {
@@ -2098,10 +2101,15 @@ button.log-row:hover {
     width: 100%;
   }
 
-  .plugin-card-header,
+  .plugin-card > .plugin-card-header,
   .plugin-install-card {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  /* The basis is a width in the row layout; in a column it would be a height. */
+  .plugin-card-header > .plugin-card-copy {
+    flex: 0 0 auto;
   }
 
   .plugin-actions {
