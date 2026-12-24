@@ -1,7 +1,15 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -90,6 +98,63 @@ function buildAdapter() {
   run("cmake", ["--build", buildRoot, "--target", "MediaRemoteAdapter"]);
 }
 
+/** Builds the framework on Linux against the macOS SDK in SDKROOT (Apple Silicon only). */
+function crossBuildAdapter() {
+  const framework = join(buildRoot, "MediaRemoteAdapter.framework");
+  const sources = ["adapter", "private", "utility"].flatMap((dir) =>
+    readdirSync(join(sourceRoot, "src", dir))
+      .filter((name) => name.endsWith(".m"))
+      .map((name) => join(sourceRoot, "src", dir, name)),
+  );
+  ensureDirectory(join(framework, "Resources"));
+  run("clang", [
+    "--target=arm64-apple-macos11.0",
+    "-isysroot",
+    process.env.SDKROOT,
+    "-fuse-ld=lld",
+    "-dynamiclib",
+    "-O2",
+    "-fobjc-arc",
+    "-fvisibility=default",
+    "-I",
+    join(sourceRoot, "include"),
+    "-I",
+    join(sourceRoot, "src"),
+    ...["Foundation", "AppKit", "JavaScriptCore", "UniformTypeIdentifiers"].flatMap(
+      (name) => ["-framework", name],
+    ),
+    "-install_name",
+    "@rpath/MediaRemoteAdapter.framework/MediaRemoteAdapter",
+    "-o",
+    join(framework, "MediaRemoteAdapter"),
+    ...sources,
+  ]);
+  writeFileSync(
+    join(framework, "Resources", "Info.plist"),
+    `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>MediaRemoteAdapter</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.vandenbe.MediaRemoteAdapter</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>MediaRemoteAdapter</string>
+	<key>CFBundlePackageType</key>
+	<string>FMWK</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1</string>
+</dict>
+</plist>
+`,
+  );
+}
+
 function refreshBundleResources() {
   ensureDirectory(resourceRoot);
   rmSync(scriptPath, { force: true });
@@ -104,7 +169,9 @@ function refreshBundleResources() {
 }
 
 function main() {
-  if (process.platform !== "darwin") {
+  // scripts/build-macos-on-linux.sh sets SDKROOT; other Linux and Windows builds do not need this.
+  const cross = process.platform === "linux" && process.env.SDKROOT;
+  if (process.platform !== "darwin" && !cross) {
     return;
   }
 
@@ -113,7 +180,11 @@ function main() {
   }
 
   ensureSourceCheckout();
-  buildAdapter();
+  if (cross) {
+    crossBuildAdapter();
+  } else {
+    buildAdapter();
+  }
   refreshBundleResources();
 }
 

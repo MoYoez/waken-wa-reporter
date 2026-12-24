@@ -121,6 +121,6 @@ Output goes to `dist/`. While developing, drop a `dist/<id>/` folder into the pl
 The workflow at [`.github/workflows/tauri-ci.yml`](../.github/workflows/tauri-ci.yml) runs core checks and produces:
 
 - Windows installers
-- macOS DMG bundles
+- macOS DMG bundles (Apple Silicon, built on the Linux runner by [`scripts/build-macos-on-linux.sh`](../scripts/build-macos-on-linux.sh), which needs clang, lld and xorriso)
 - Linux AppImage / deb packages
 - Android build artifacts

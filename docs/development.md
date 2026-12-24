@@ -129,6 +129,6 @@ bash package.sh
 仓库中的 [`.github/workflows/tauri-ci.yml`](../.github/workflows/tauri-ci.yml) 会执行基础检查，并产出：
 
 - Windows 安装包
-- macOS DMG
+- macOS DMG（Apple 芯片，由 [`scripts/build-macos-on-linux.sh`](../scripts/build-macos-on-linux.sh) 在 Linux runner 上构建，需要安装 clang、lld 和 xorriso）
 - Linux AppImage / deb
 - Android 构建产物

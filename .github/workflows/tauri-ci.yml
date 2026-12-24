@@ -215,7 +215,7 @@ jobs:
 
   build-desktop:
     name: build-desktop-${{ matrix.name }}
-    runs-on: ${{ fromJSON(matrix.runs_on) }}
+    runs-on: [self-hosted, linux, x64, waken-wa]
     needs: [quality-code, prepare-nightly]
     if: always() && !cancelled() && needs.quality-code.result == 'success' && (needs.prepare-nightly.result == 'success' || needs.prepare-nightly.result == 'skipped') && github.repository == 'Waken-Wa/waken-wa-reporter' && github.event_name != 'pull_request'
     strategy:
@@ -223,57 +223,29 @@ jobs:
       matrix:
         include:
           - name: linux
-            runs_on: '["self-hosted", "linux", "x64", "waken-wa"]'
             platform: linux
             arch: x64
             tauri_args: --bundles appimage,deb
             rustc_wrapper: sccache
           - name: windows
-            runs_on: '["self-hosted", "linux", "x64", "waken-wa"]'
             platform: windows
             arch: x64
             tauri_args: --runner cargo-xwin --target x86_64-pc-windows-msvc --config src-tauri/tauri.windows-nsis.conf.json
             rustc_wrapper: ""
           - name: macos
-            runs_on: '"macos-latest"'
             platform: macos
             arch: arm64
-            tauri_args: --bundles app,dmg
+            tauri_script: bash scripts/build-macos-on-linux.sh
+            tauri_args: --target aarch64-apple-darwin
             rustc_wrapper: ""
 
     steps:
       - name: checkout-code
         uses: actions/checkout@v6
 
-      - name: install-nodejs
+      - name: install-macos-rust-target
         if: matrix.platform == 'macos'
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: install-pnpm
-        if: matrix.platform == 'macos'
-        run: npm install --global pnpm@${{ env.PNPM_VERSION }}
-
-      - name: install-macos-dmg-build-deps
-        if: matrix.platform == 'macos'
-        run: |
-          if ! brew list coreutils >/dev/null 2>&1; then
-            brew install coreutils
-          fi
-          COREUTILS_BIN="$(brew --prefix coreutils)/libexec/gnubin"
-          echo "$COREUTILS_BIN" >> "$GITHUB_PATH"
-          "$COREUTILS_BIN/du" --version | head -n 1
-
-      - name: install-rust-toolchain
-        if: matrix.platform == 'macos'
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: rust-cache
-        if: matrix.platform == 'macos'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
+        run: rustup target add aarch64-apple-darwin
 
       - name: install-frontend-dependencies
         run: pnpm install --frozen-lockfile
@@ -320,6 +292,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          tauriScript: ${{ matrix.tauri_script }}
           args: ${{ matrix.tauri_args }}
 
       - name: build-tauri-desktop-release
@@ -334,6 +307,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          tauriScript: ${{ matrix.tauri_script }}
           args: ${{ matrix.tauri_args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'nightly' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Waken-Wa Reporter {0}', github.ref_name) || format('Waken-Wa Reporter Nightly ({0})', needs.prepare-nightly.outputs.version) }}
@@ -361,9 +335,9 @@ jobs:
               files+=(src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig)
               ;;
             macos)
-              files+=(src-tauri/target/release/bundle/dmg/*.dmg)
-              files+=(src-tauri/target/release/bundle/macos/*.tar.gz)
-              files+=(src-tauri/target/release/bundle/macos/*.tar.gz.sig)
+              files+=(src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg)
+              files+=(src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.tar.gz)
+              files+=(src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.tar.gz.sig)
               ;;
             linux)
               files+=(src-tauri/target/release/bundle/deb/*.deb)
