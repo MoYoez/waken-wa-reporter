@@ -304,6 +304,7 @@ const enUS = {
         network: { label: "Network access", detail: "Can send requests to the hosts below, so report data may leave this device." },
         filesystem: { label: "File access", detail: "Can read and change files in the folders below." },
         local_ipc: { label: "Local programs", detail: "Can talk to programs on this device over the channels below, such as Discord." },
+        broadcast: { label: "App broadcasts", detail: "Can receive the Android app broadcasts below and request the latest state when declared." },
         ui_script: { label: "Runs UI scripts", detail: "Runs a script inside the client that can read and change everything in it, including your API token." },
         ui_style: { label: "Restyles the client", detail: "Can change how the client looks." },
         report_access: { label: "Reads reports", detail: "Receives the full content and result of every automatic report, manual report, and published inspiration." },

@@ -304,6 +304,7 @@ const zhCN = {
         network: { label: "访问网络", detail: "可以向下列地址发送请求，上报内容可能被发送出去。" },
         filesystem: { label: "读写文件", detail: "可以读取和修改下列目录中的文件。" },
         local_ipc: { label: "连接本机程序", detail: "可以通过下列本地通道和本机程序通信，例如 Discord。" },
+        broadcast: { label: "接收应用广播", detail: "可以接收下列 Android 应用广播，并在需要时向对应应用请求最新状态。" },
         ui_script: { label: "运行界面脚本", detail: "会在客户端界面里运行脚本，能读取和修改客户端的全部数据，包括 API Token。" },
         ui_style: { label: "修改界面样式", detail: "可以改变客户端的外观。" },
         report_access: { label: "读取上报内容", detail: "每次自动上报、手动上报和发布灵感后，都会收到完整内容和结果。" },

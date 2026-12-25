@@ -88,6 +88,7 @@ Android 上只有「本地文件」和「URL」两种方式。
 | 访问网络 | 声明了 `allowed_hosts` | 通过 Extism 的 HTTP 接口请求这些主机 | 是 |
 | 读写文件 | 声明了 `allowed_paths` | 读写映射进来的目录 | 是 |
 | 连接本机程序 | 声明了 `ipc` | 通过 IPC Bridge 连接这些本地通道 | 是 |
+| 接收应用广播 | 声明了 `broadcasts` | 接收这些 Android 应用广播，并在声明时向对应应用发送状态请求广播 | 是 |
 | 运行界面脚本 | 声明了 `ui.script` | 在客户端界面里运行脚本，能读取和修改客户端的全部数据，包括 API Token | 是 |
 | 读取上报内容 | 导出了 `after_action` | 每次动作完成后收到完整内容和结果 | 是 |
 | 修改界面样式 | 声明了 `ui.style` | 改变客户端外观 | 否 |
@@ -151,6 +152,7 @@ settings:
 | `allowed_hosts` | 否 | 允许访问的主机，支持 `*.example.com` |
 | `allowed_paths` | 否 | 目录映射：`本机目录: 插件内路径`，本机目录支持占位符 |
 | `ipc` | 否 | 允许连接的本地通道，`discord-ipc-*` 匹配前缀 |
+| `broadcasts` | 否 | 允许监听的 Android 应用广播，挂载到 `/broadcasts/<action>`，见下方「Android 广播」 |
 | `settings` | 否 | 设置表单 |
 | `ui` | 否 | 界面文件：`style`（CSS）、`script`（ES 模块） |
 | `config` | 否 | 固定的字符串键值，插件用 Extism 的 config 接口读取 |
@@ -171,6 +173,38 @@ settings:
 - 插件会在两个进程里各加载一份：后台进程运行采样 hook 和 `report_activity`；界面进程运行 `submit_activity`、`publish_inspiration` 和 `on_message`。两份的全局变量互不相通。
 - 在后台进程里调用 `waken_emit` 会返回 `error`，因为那里没有界面。
 - 没有用户主目录，`~` 开头的 `allowed_paths` 不会挂载；也没有 Discord 这类桌面程序的本机 IPC 通道。
+
+#### Android 广播（`broadcasts`）
+
+Android 插件可以在 `plugin.yaml` 里声明要监听的外部应用广播，由后台上报进程代为注册接收器并落盘到插件隔离目录 `/broadcasts/<action>`，收到广播后会自动清除对应插件的 `provide` 缓存并触发一次采样：
+
+```yaml
+broadcasts:
+  - action: com.bandport.health.ACTION_STATE_EVENT
+    request_action: com.bandport.health.ACTION_REQUEST_STATE
+    request_package: com.bandport.health
+    key_extra: event_type
+```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `action` | 是 | 要监听的 Android 广播 Action（含 `.` 的合法标识符） |
+| `request_action` | 否 | 监听启动时主动发送的一次性状态请求广播（必须与 `request_package` 成对出现） |
+| `request_package` | `request_action` 存在时必填 | 接收请求广播的目标应用包名（使用显式定向广播发送，兼容 Android 8+） |
+| `key_extra` | 否 | 按字符串 extra 值分文件保存最新载荷的字段名，默认 `event_type` |
+
+插件内通过标准文件接口读取 `/broadcasts/<action>/latest.json` 或 `/broadcasts/<action>/by_type/<value>.json`，文件内容为统一 JSON 包装：
+
+```json
+{
+  "action": "com.bandport.health.ACTION_STATE_EVENT",
+  "received_at": 1766550000123,
+  "extras": {
+    "event_type": "device_status",
+    "payload_json": "{...}"
+  }
+}
+```
 
 #### settings
 
@@ -249,6 +283,7 @@ settings:
   "process_title": "张三",
   "screen_locked": false,
   "screen_interactive": true,
+  "do_not_disturb": false,
   "server": { "pluginNamespace": "plugins", "pluginDisplay": { "maxRows": 3, "…": "…" } }
 }
 ```

@@ -88,6 +88,7 @@ Permissions are derived from `plugin.yaml` and listed before install and before 
 | Network access | `allowed_hosts` is set | HTTP requests to those hosts through Extism | Yes |
 | File access | `allowed_paths` is set | Reading and writing the mapped folders | Yes |
 | Local programs | `ipc` is set | Connecting to those local channels through the IPC Bridge | Yes |
+| App broadcasts | `broadcasts` is set | Receiving those Android app broadcasts and sending any declared snapshot requests | Yes |
 | Runs UI scripts | `ui.script` is set | Running a script inside the client that can read and change everything in it, including your API token | Yes |
 | Reads reports | `after_action` is exported | Receiving the full content and result of every action | Yes |
 | Restyles the client | `ui.style` is set | Changing how the client looks | No |
@@ -151,6 +152,7 @@ settings:
 | `allowed_hosts` | No | Hosts the plugin may call; `*.example.com` works |
 | `allowed_paths` | No | Folder mapping: `host folder: path inside the plugin`; host folders accept placeholders |
 | `ipc` | No | Local channels the plugin may open; `discord-ipc-*` matches a prefix |
+| `broadcasts` | No | Android app broadcasts to subscribe to, mounted at `/broadcasts/<action>`. See **Android broadcasts** below |
 | `settings` | No | The settings form |
 | `ui` | No | UI files: `style` (CSS) and `script` (ES module) |
 | `config` | No | Fixed string key-values, read through the Extism config API |
@@ -171,6 +173,38 @@ The client checks `platforms` when a plugin is installed, loaded, and enabled. I
 - Each plugin is loaded twice, in two processes: the background process runs the sampling hooks and `report_activity`; the UI process runs `submit_activity`, `publish_inspiration`, and `on_message`. The two copies do not share globals.
 - `waken_emit` returns an `error` in the background process, which has no UI.
 - There is no home folder, so `allowed_paths` starting with `~` are not mounted, and there are no local IPC channels of desktop programs such as Discord.
+
+#### Android broadcasts (`broadcasts`)
+
+Android plugins can declare external app broadcasts in `plugin.yaml`. The background reporter process registers the receiver, persists each envelope into an isolated folder mounted at `/broadcasts/<action>`, invalidates that plugin's `provide` cache, and wakes the sampling loop:
+
+```yaml
+broadcasts:
+  - action: com.bandport.health.ACTION_STATE_EVENT
+    request_action: com.bandport.health.ACTION_REQUEST_STATE
+    request_package: com.bandport.health
+    key_extra: event_type
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `action` | Yes | Android Intent action to listen for |
+| `request_action` | No | Optional one-shot snapshot request broadcast sent when subscribing (must be paired with `request_package`) |
+| `request_package` | When `request_action` is set | Target package for the explicit request broadcast (Android 8+ compatible) |
+| `key_extra` | No | String extra key used to keep the latest payload per sub-event under `by_type/<value>.json`; defaults to `event_type` |
+
+Inside the plugin, read `/broadcasts/<action>/latest.json` or `/broadcasts/<action>/by_type/<value>.json` using standard file APIs. Each file has the shape:
+
+```json
+{
+  "action": "com.bandport.health.ACTION_STATE_EVENT",
+  "received_at": 1766550000123,
+  "extras": {
+    "event_type": "device_status",
+    "payload_json": "{...}"
+  }
+}
+```
 
 #### settings
 
@@ -249,6 +283,7 @@ These run only during background sync and work on the captured foreground state.
   "process_title": "Alice",
   "screen_locked": false,
   "screen_interactive": true,
+  "do_not_disturb": false,
   "server": { "pluginNamespace": "plugins", "pluginDisplay": { "maxRows": 3, "…": "…" } }
 }
 ```

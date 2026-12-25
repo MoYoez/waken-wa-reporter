@@ -2,6 +2,7 @@ package com.waken_wa_reporter.plugin.activity
 
 import android.app.AppOpsManager
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
@@ -84,11 +85,13 @@ object AndroidActivityCollector {
       val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
       val screenLocked = keyguard.isKeyguardLocked
       val screenInteractive = power.isInteractive
+      val doNotDisturb = isDoNotDisturbActive(context)
       val usageAccessGranted = hasUsageAccess(context)
       val result = JSONObject()
         .put("usageAccessGranted", usageAccessGranted)
         .put("screenLocked", screenLocked)
         .put("screenInteractive", screenInteractive)
+        .put("doNotDisturb", doNotDisturb ?: JSONObject.NULL)
         .put("processName", "")
         .put("processTitle", "")
 
@@ -222,6 +225,22 @@ object AndroidActivityCollector {
         .put("error", error.message ?: error.javaClass.simpleName)
         .toString()
     }
+  }
+
+  private fun isDoNotDisturbActive(context: Context): Boolean? {
+    val nm = context.getSystemService(NotificationManager::class.java)
+    if (nm != null) {
+      val filter = runCatching { nm.currentInterruptionFilter }.getOrNull()
+      when (filter) {
+        NotificationManager.INTERRUPTION_FILTER_ALL -> return false
+        NotificationManager.INTERRUPTION_FILTER_PRIORITY,
+        NotificationManager.INTERRUPTION_FILTER_NONE,
+        NotificationManager.INTERRUPTION_FILTER_ALARMS -> return true
+      }
+    }
+    return runCatching {
+      Settings.Global.getInt(context.contentResolver, "zen_mode") > 0
+    }.getOrNull()
   }
 
   private fun hasUsageAccess(context: Context): Boolean {
